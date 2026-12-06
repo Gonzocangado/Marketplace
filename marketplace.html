@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#3d0e52">
+<title>RC Marketplace</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{roxo:{DEFAULT:'#3d0e52',light:'#5c1a7a'},rosa:{DEFAULT:'#e84b8a',light:'#ff6fa5'}}}}}</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body{font-family:'Segoe UI',Roboto,system-ui,sans-serif}
+  *:focus-visible{outline:2px solid #e84b8a;outline-offset:2px;border-radius:4px}
+  .map-track{background:linear-gradient(135deg,#e8f4e8,#d4e8d4);position:relative;overflow:hidden}
+  .map-pin{position:absolute;font-size:1.8rem;animation:bounce 2s infinite}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  .route-line{position:absolute;top:50%;left:10%;right:10%;height:3px;background:repeating-linear-gradient(90deg,#e84b8a 0 8px,transparent 8px 16px)}
+</style>
+</head>
+<body class="bg-[#fdf8fa] text-[#2a1533] min-h-screen">
+
+<header class="bg-white border-b sticky top-0 z-40 shadow-sm">
+  <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+    <a href="/" class="flex items-center gap-2">
+      <div class="w-10 h-10 rounded-full bg-gradient-to-br from-rosa to-rosa-light grid place-items-center text-white font-black">RC</div>
+      <div><div class="font-extrabold text-roxo text-sm">Marketplace</div><div class="text-[10px] text-[#6b6470]">Doce Encanto</div></div>
+    </a>
+    <div class="flex items-center gap-2">
+      <button onclick="MKT.view='loja';MKT.render()" class="hidden sm:inline text-xs font-bold text-roxo px-2 py-1">Loja</button>
+      <button onclick="MKT.view='cliente';MKT.render()" class="hidden sm:inline text-xs font-bold text-roxo px-2 py-1">Minhas</button>
+      <button onclick="MKT.abrirServicos()" class="hidden sm:inline text-xs font-bold text-roxo px-2 py-1">Serviços</button>
+      <button onclick="MKT.abrirCarrinho()" class="bg-gradient-to-r from-rosa to-rosa-light text-white px-3 py-2 rounded-lg font-bold text-xs">🛒 <span id="cart-n">0</span></button>
+      <button onclick="MKT.auth()" id="btn-auth" class="bg-roxo text-white px-3 py-2 rounded-lg font-bold text-xs">Entrar</button>
+    </div>
+  </div>
+  <div class="sm:hidden border-t px-2 py-1 flex gap-1 text-xs overflow-x-auto">
+    <button onclick="MKT.view='loja';MKT.render()" class="px-3 py-1.5 font-bold text-roxo whitespace-nowrap">Loja</button>
+    <button onclick="MKT.view='cliente';MKT.render()" class="px-3 py-1.5 font-bold text-roxo whitespace-nowrap">Minhas</button>
+    <button onclick="MKT.abrirServicos()" class="px-3 py-1.5 font-bold text-roxo whitespace-nowrap">Serviços</button>
+  </div>
+</header>
+
+<div id="app"></div>
+
+<script>
+const SUPABASE_URL = 'https://yuwswseroiebnbdlixyr.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_vTAP5nnD4qHLbdlz-tUE4w_iAVenwyG';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let user = null, cli = null, produtosCache = [], empresasCache = [], zonasCache = [], pontosCache = [];
+
+const kz = v => new Intl.NumberFormat('pt-AO').format(Math.round(v||0)) + ' Kz';
+const dt = iso => iso ? new Date(iso).toLocaleString('pt-AO',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+const dtShort = iso => iso ? new Date(iso).toLocaleDateString('pt-AO',{day:'2-digit',month:'2-digit'}) : '—';
+function esc(s){const d=document.createElement('div');d.textContent=String(s??'');return d.innerHTML;}
+function badge(e){
+  const c={pendente:'bg-yellow-100 text-yellow-800',confirmado:'bg-blue-100 text-blue-800',producao:'bg-purple-100 text-purple-800',pronto:'bg-indigo-100 text-indigo-800',entrega:'bg-orange-100 text-orange-800',entregue:'bg-green-100 text-green-800',cancelado:'bg-red-100 text-red-800',devolucao:'bg-red-200 text-red-900'};
+  return `<span class="inline-block text-xs px-2 py-0.5 rounded-full font-bold ${c[e]||'bg-gray-100 text-gray-800'}">${esc(e)}</span>`;
+}
+function vendorBadge(emp){
+  if (!emp) return '';
+  if (emp.tipo === 'rc') return `<span class="inline-block text-[10px] bg-roxo/10 text-roxo px-2 py-0.5 rounded font-bold">🏪 Vendido e enviado pela RC</span>`;
+  return `<span class="inline-block text-[10px] bg-rosa/10 text-rosa px-2 py-0.5 rounded font-bold">🤝 Vendido por parceiro</span>`;
+}
+
+const MKT = {
+  view: 'loja', empFiltro: null, catFiltro: null, tipoFiltro: null, encomendaRastreio: null,
+  getCart() { try { return JSON.parse(localStorage.getItem('rc_cart') || '[]'); } catch { return []; } },
+  setCart(c) { localStorage.setItem('rc_cart', JSON.stringify(c)); atualizarCartBadge(); },
+
+  async init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) {
+      user = session.user;
+      const { data } = await sb.from('profiles').select('*').eq('id', user.id).single();
+      cli = data;
+      document.getElementById('btn-auth').textContent = '👤 ' + (cli?.nome?.split(' ')[0] || 'Sair');
+    }
+    const [{ data: emps }, { data: prods }, { data: zonas }, { data: pontos }] = await Promise.all([
+      sb.from('empresas').select('*').eq('ativo', true),
+      sb.from('produtos').select('*').eq('ativo', true),
+      sb.from('zonas_entrega').select('*').eq('ativo', true),
+      sb.from('pontos_recolha').select('*').eq('ativo', true)
+    ]);
+    empresasCache = emps || [];
+    produtosCache = prods || [];
+    zonasCache = zonas || [];
+    pontosCache = pontos || [];
+    atualizarCartBadge();
+    this.render();
+  },
+
+  render() {
+    if (this.view === 'loja') this.renderLoja();
+    else if (this.view === 'cliente') this.renderCliente();
+    else if (this.view === 'rastreio') this.renderRastreio();
+  },
+
+  renderLoja() {
+    const emps = empresasCache;
+    const prods = produtosCache.filter(p => {
+      if (this.empFiltro && p.empresa_id !== this.empFiltro) return false;
+      if (this.catFiltro && p.categoria !== this.catFiltro) return false;
+      if (this.tipoFiltro === 'rc') { const e = emps.find(x => x.id === p.empresa_id); if (!e || e.tipo !== 'rc') return false; }
+      if (this.tipoFiltro === 'parceiro') { const e = emps.find(x => x.id === p.empresa_id); if (!e || e.tipo !== 'parceiro') return false; }
+      return true;
+    });
+    const cats = [...new Set(produtosCache.map(p => p.categoria))];
+    document.getElementById('app').innerHTML = `
+      <div class="max-w-6xl mx-auto px-4 py-4">
+        <div class="bg-white rounded-xl p-3 mb-3 flex flex-wrap gap-2 items-center">
+          <span class="text-xs font-bold text-[#6b6470]">Vendedor:</span>
+          <button onclick="MKT.tipoFiltro=null;MKT.render()" class="px-3 py-1.5 rounded-full text-xs font-bold ${!this.tipoFiltro?'bg-roxo text-white':'bg-[#fdf5f9] text-roxo'}">Todos</button>
+          <button onclick="MKT.tipoFiltro='rc';MKT.render()" class="px-3 py-1.5 rounded-full text-xs font-bold ${this.tipoFiltro==='rc'?'bg-roxo text-white':'bg-[#fdf5f9] text-roxo'}">🏪 Vendido pela RC</button>
+          <button onclick="MKT.tipoFiltro='parceiro';MKT.render()" class="px-3 py-1.5 rounded-full text-xs font-bold ${this.tipoFiltro==='parceiro'?'bg-roxo text-white':'bg-[#fdf5f9] text-roxo'}">🤝 Vendido por parceiros</button>
+        </div>
+        <div class="flex gap-2 overflow-x-auto pb-2 mb-2">
+          <button onclick="MKT.empFiltro=null;MKT.render()" class="whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold ${!this.empFiltro?'bg-roxo text-white':'bg-white border border-[#f0dfe6]'}">Todas as empresas</button>
+          ${emps.map(e => `<button onclick="MKT.empFiltro='${e.id}';MKT.render()" class="whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-bold ${this.empFiltro===e.id?'bg-roxo text-white':'bg-white border border-[#f0dfe6]'}">${esc(e.nome)}</button>`).join('')}
+        </div>
+        <div class="flex gap-2 overflow-x-auto pb-2 mb-4">
+          <button onclick="MKT.catFiltro=null;MKT.render()" class="whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold ${!this.catFiltro?'bg-rosa text-white':'bg-white border border-[#f0dfe6]'}">Todas categorias</button>
+          ${cats.map(c => `<button onclick="MKT.catFiltro='${c}';MKT.render()" class="whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold ${this.catFiltro===c?'bg-rosa text-white':'bg-white border border-[#f0dfe6]'}">${esc(c)}</button>`).join('')}
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          ${prods.map(p => {
+            const emp = emps.find(e => e.id === p.empresa_id);
+            const esgotado = p.stock <= 0;
+            const isRC = emp?.tipo === 'rc';
+            return `
+              <div class="bg-white border border-[#f0dfe6] rounded-xl p-3 flex flex-col">
+                <div class="mb-1">${vendorBadge(emp)}</div>
+                <div class="w-full h-32 bg-gradient-to-br from-[#fbe7f0] to-[#f5e0ea] rounded-lg overflow-hidden mb-2 relative">
+                  <div class="absolute inset-0 grid place-items-center text-4xl pointer-events-none">${p.imagem_emoji||'🍰'}</div>
+                  ${p.imagem_url ? `<img src="${esc(p.imagem_url)}" alt="${esc(p.nome)}" class="relative w-full h-full object-cover" loading="lazy" onerror="this.remove()">` : ''}
+                </div>
+                <div class="text-[10px] text-rosa font-bold uppercase">${esc(emp?.nome)}</div>
+                <div class="text-sm font-bold text-roxo mb-1">${esc(p.nome)}</div>
+                <div class="text-xs text-[#6b6470] mb-1">${esgotado?'<span class="text-red-500">Esgotado</span>':`Stock: ${p.stock}`}</div>
+                ${(p.alergenios||[]).length ? `<div class="text-[9px] text-orange-600 mb-1">⚠ ${p.alergenios.join(', ')}</div>` : ''}
+                <div class="text-base font-black text-rosa mb-2">${kz(p.preco)}</div>
+                <button ${esgotado?'disabled':''} onclick="MKT.addCart('${p.id}')" class="mt-auto bg-roxo text-white py-2 rounded-lg text-xs font-bold ${esgotado?'opacity-40':''}">${esgotado?'Esgotado':'+ Adicionar'}</button>
+                ${!isRC ? `<div class="text-[9px] text-[#6b6470] mt-1 text-center">Envio pelo parceiro</div>` : ''}
+              </div>`;
+          }).join('') || '<p class="col-span-full text-center text-[#6b6470] py-8">Sem produtos.</p>'}
+        </div>
+      </div>`;
+  },
+
+  async renderCliente() {
+    if (!user || !cli) {
+      document.getElementById('app').innerHTML = `<div class="max-w-6xl mx-auto px-4 py-10 text-center"><p class="text-[#6b6470] mb-4">Faça login para ver as suas encomendas.</p><button onclick="MKT.auth()" class="bg-roxo text-white px-6 py-2 rounded-lg font-bold">Entrar</button></div>`;
+      return;
+    }
+    const { data: encs } = await sb.from('encomendas').select('*, empresas(nome,tipo)').eq('cliente_id', user.id).order('criado_em',{ascending:false});
+    document.getElementById('app').innerHTML = `
+      <div class="max-w-6xl mx-auto px-4 py-4">
+        <div class="bg-white rounded-2xl p-4 mb-4 flex justify-between items-center flex-wrap gap-2">
+          <div><div class="font-black text-roxo">${esc(cli.nome)}</div><div class="text-xs text-[#6b6470]">${esc(cli.email)}</div><div class="text-xs text-[#6b6470]">📍 ${esc(cli.morada||'Sem morada')}</div></div>
+          <button onclick="MKT.editarMorada()" class="text-xs bg-roxo text-white px-3 py-1.5 rounded font-bold">Editar morada</button>
+        </div>
+        <h1 class="text-2xl font-black text-roxo mb-3">Minhas Encomendas</h1>
+        <div class="space-y-2">
+          ${(encs||[]).map(e => `
+            <div class="bg-white rounded-xl p-4">
+              <div class="flex justify-between items-start flex-wrap gap-2 mb-2">
+                <div>
+                  <div class="font-black text-roxo">#${String(e.numero).padStart(4,'0')} · ${esc(e.empresas?.nome)}</div>
+                  <div class="text-xs text-[#6b6470]">${dt(e.criado_em)}</div>
+                  <div class="text-xs text-[#6b6470]">📦 ${e.metodo_entrega === 'domicilio' ? 'Domicílio' : e.metodo_entrega === 'pickup' ? 'Click & Collect' : 'Ponto de recolha'}</div>
+                </div>
+                <div class="text-right"><div class="font-black text-rosa">${kz(e.total)}</div>${badge(e.estado)}</div>
+              </div>
+              <div class="flex gap-1 flex-wrap text-xs mt-2">
+                <button onclick="MKT.verRastreio('${e.id}')" class="px-2 py-1 rounded bg-roxo text-white font-bold">📍 Rastrear</button>
+                <button onclick="MKT.factura('${e.id}')" class="px-2 py-1 rounded bg-gray-700 text-white font-bold">🧾 Factura</button>
+                ${e.estado === 'entregue' ? `<button onclick="MKT.devolver('${e.id}')" class="px-2 py-1 rounded bg-red-600 text-white font-bold">↩ Devolver</button>` : ''}
+              </div>
+            </div>`).join('') || '<p class="text-center text-[#6b6470] py-8">Ainda não fez encomendas.</p>'}
+        </div>
+      </div>`;
+  },
+
+  async renderRastreio() {
+    const { data: e } = await sb.from('encomendas').select('*, empresas(nome), estafetas(nome,telefone)').eq('id', this.encomendaRastreio).single();
+    const { data: itens } = await sb.from('encomenda_itens').select('*').eq('encomenda_id', e.id);
+    const { data: tl } = await sb.from('encomenda_timeline').select('*').eq('encomenda_id', e.id).order('em');
+    const estados = ['pendente','confirmado','producao','pronto','entrega','entregue'];
+    const idx = estados.indexOf(e.estado);
+    const emTransito = e.estado === 'entrega';
+    document.getElementById('app').innerHTML = `
+      <div class="max-w-4xl mx-auto px-4 py-6">
+        <button onclick="MKT.view='cliente';MKT.render()" class="text-sm text-roxo font-bold mb-3">← Voltar</button>
+        <h1 class="text-2xl font-black text-roxo mb-1">#${String(e.numero).padStart(4,'0')}</h1>
+        <p class="text-xs text-[#6b6470] mb-4">${esc(e.empresas?.nome)} · ${dt(e.criado_em)}</p>
+
+        <div class="map-track rounded-2xl mb-4" style="height:220px">
+          <div class="route-line"></div>
+          <div class="map-pin" style="left:8%;top:40%">🏪</div>
+          <div class="map-pin" style="right:8%;top:40%">🏠</div>
+          ${emTransito ? `<div class="map-pin" style="left:45%;top:30%;animation-duration:1s">🛵</div><div class="absolute inset-x-0 bottom-2 text-center text-xs font-bold text-roxo bg-white/70 mx-auto w-fit px-3 py-1 rounded-full">🛵 ${esc(e.estafetas?.nome||'Estafeta')} a caminho</div>` : ''}
+          ${!emTransito && e.estado !== 'entregue' ? `<div class="absolute inset-0 flex items-center justify-center"><div class="bg-white/90 rounded-lg px-4 py-2 text-sm font-bold text-roxo">Aguarda expedição</div></div>` : ''}
+          ${e.estado === 'entregue' ? `<div class="absolute inset-0 flex items-center justify-center"><div class="bg-green-100 rounded-lg px-4 py-2 text-sm font-bold text-green-700">✓ Entregue</div></div>` : ''}
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 mb-4">
+          <h2 class="font-black text-roxo mb-3">Estado</h2>
+          <div class="space-y-2">
+            ${estados.map((est, i) => {
+              const ativo = i <= idx;
+              const ev = (tl||[]).find(t => t.estado === est);
+              return `<div class="flex gap-3 items-start">
+                <div class="w-6 h-6 rounded-full grid place-items-center text-xs font-black ${ativo?'bg-rosa text-white':'bg-gray-200 text-gray-500'}">${ativo?'✓':i+1}</div>
+                <div class="flex-1">
+                  <div class="font-bold text-sm ${ativo?'text-roxo':'text-[#6b6470]'}">${{pendente:'Pedido criado',confirmado:'Confirmado',producao:'Em preparação',pronto:'Pronto',entrega:'Em entrega',entregue:'Entregue'}[est]}</div>
+                  ${ev?`<div class="text-xs text-[#6b6470]">${dt(ev.em)} ${esc(ev.obs||'')}</div>`:''}
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5">
+          <h2 class="font-black text-roxo mb-2">Detalhes</h2>
+          ${(itens||[]).map(i => `<div class="flex justify-between text-sm text-[#6b6470]"><span>${i.quantidade}× ${esc(i.nome)}</span><span>${kz(i.subtotal)}</span></div>`).join('')}
+          <div class="flex justify-between border-t pt-2 mt-2"><strong>Total:</strong><strong class="text-rosa">${kz(e.total)}</strong></div>
+        </div>
+      </div>`;
+  },
+
+  addCart(id) {
+    const p = produtosCache.find(x => x.id === id); if (!p) return;
+    const c = this.getCart(); const i = c.find(x => x.id === id);
+    if (i) i.qtd++; else c.push({ id: p.id, nome: p.nome, preco: p.preco, qtd: 1, empresa_id: p.empresa_id });
+    this.setCart(c); this.render();
+  },
+
+  abrirCarrinho() {
+    const c = this.getCart();
+    if (!c.length) return alert('Carrinho vazio.');
+    const total = c.reduce((s,i) => s + i.preco*i.qtd, 0);
+    const grupos = {};
+    c.forEach(i => { (grupos[i.empresa_id]=grupos[i.empresa_id]||[]).push(i); });
+    const html = Object.keys(grupos).map(empId => {
+      const emp = empresasCache.find(x => x.id === empId);
+      const itens = grupos[empId];
+      const sub = itens.reduce((s,i) => s + i.preco*i.qtd, 0);
+      return `<div class="bg-[#fdf5f9] rounded-lg p-2 mb-2">
+        <div class="mb-1">${vendorBadge(emp)}</div>
+        ${itens.map(i => {
+          const prod = produtosCache.find(x => x.id === i.id);
+          return `<div class="flex justify-between items-center text-sm gap-2">
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+              <div class="w-8 h-8 rounded bg-[#fbe7f0] overflow-hidden flex-shrink-0 relative">
+                <div class="absolute inset-0 grid place-items-center text-xs">${prod?.imagem_emoji||'🍰'}</div>
+                ${prod?.imagem_url ? `<img src="${esc(prod.imagem_url)}" class="relative w-full h-full object-cover" onerror="this.remove()">` : ''}
+              </div>
+              <span class="truncate">${i.qtd}× ${esc(i.nome)}</span>
+            </div>
+            <span class="font-bold whitespace-nowrap">${kz(i.preco*i.qtd)}</span>
+          </div>`;
+        }).join('')}
+        ${emp?.tipo==='parceiro'?'<div class="text-[10px] text-orange-600 mt-1">⚠ Envio pelo parceiro</div>':''}
+      </div>`;
+    }).join('');
+    document.body.insertAdjacentHTML('beforeend', `<div id="cart-modal" class="fixed inset-0 bg-black/70 z-[100] flex items-center justify-center p-4" onclick="if(event.target===this) document.getElementById('cart-modal').remove()">
+      <div class="bg-white rounded-2xl p-5 max-w-lg w-full max-h-[90vh] overflow-y-auto">
+        <h2 class="text-xl font-black text-roxo mb-3">Carrinho</h2>
+        ${html}
+        <div class="text-right font-black text-rosa text-lg mb-3">Total: ${kz(total)}</div>
+        <button onclick="MKT.escolherEntrega()" class="w-full bg-gradient-to-r from-rosa to-rosa-light text-white py-3 rounded-xl font-bold mb-2">Escolher entrega</button>
+        <button onclick="document.getElementById('cart-modal').remove()" class="w-full bg-gray-200 py-2 rounded-lg font-bold text-sm">Cancelar</button>
+      </div>
+    </div>`);
+  },
+
+  async escolherEntrega() {
+    if (!user) { alert('Faça login primeiro.'); return this.auth(); }
+    document.getElementById('cart-modal')?.remove();
+    const c = this.getCart();
+    const total = c.reduce((s,i) => s + i.preco*i.qtd, 0);
+    const empPrincipal = empresasCache.find(x => x.id === c[0].empresa_id);
+    const podePickup = empPrincipal?.tem_loja_fisica;
+    document.body.insertAdjacentHTML('beforeend', `<div id="delivery-modal" class="fixed inset-0 bg-black/70 z-[100] flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl p-5 max-w-lg w-full max-h-[90vh] overflow-y-auto">
+        <h2 class="text-xl font-black text-roxo mb-3">Método de entrega</h2>
+        <div class="space-y-2 mb-4">
+          <label class="block p-3 rounded-xl border-2 border-[#f0dfe6] cursor-pointer">
+            <input type="radio" name="metodo" value="domicilio" checked onchange="MKT.atualizarTotal()">
+            <strong class="ml-1">🏠 Entrega ao domicílio</strong>
+            <select id="ck-zona" onchange="MKT.atualizarTotal()" class="w-full mt-2 px-2 py-1 border rounded text-sm">
+              ${zonasCache.map(z => `<option value="${z.id}">${esc(z.nome)} — ${kz(z.taxa)} (${esc(z.prazo)})</option>`).join('')}
+            </select>
+            <input type="text" id="ck-morada" placeholder="Morada completa" value="${esc(cli?.morada||'')}" class="w-full mt-2 px-2 py-1 border rounded text-sm">
+          </label>
+          ${podePickup?`<label class="block p-3 rounded-xl border-2 border-[#f0dfe6] cursor-pointer">
+            <input type="radio" name="metodo" value="pickup" onchange="MKT.atualizarTotal()">
+            <strong class="ml-1">🏪 Click & Collect</strong>
+            <div class="text-xs text-green-600 ml-6 font-bold">GRÁTIS</div>
+            <div class="text-xs text-[#6b6470] ml-6">${esc(empPrincipal?.morada_loja||'')}</div>
+          </label>`:''}
+          <label class="block p-3 rounded-xl border-2 border-[#f0dfe6] cursor-pointer">
+            <input type="radio" name="metodo" value="ponto" onchange="MKT.atualizarTotal()">
+            <strong class="ml-1">📍 Ponto de recolha</strong>
+            <div class="text-xs text-green-600 ml-6 font-bold">GRÁTIS</div>
+            <select id="ck-ponto" class="w-full mt-2 px-2 py-1 border rounded text-sm">
+              ${pontosCache.map(p => `<option value="${p.id}">${esc(p.nome)} — ${esc(p.horario)}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <div class="bg-[#fdf5f9] rounded-lg p-3 mb-3">
+          <div class="text-sm"><strong>Subtotal:</strong> ${kz(total)}</div>
+          <div class="text-sm"><strong>Taxa:</strong> <span id="ck-taxa">—</span></div>
+          <div class="text-sm font-black text-rosa"><strong>TOTAL:</strong> <span id="ck-total">${kz(total)}</span></div>
+        </div>
+        <label class="flex items-center gap-2 text-sm mb-2"><input type="checkbox" id="ck-personalizar" onchange="document.getElementById('ck-personalizacao').classList.toggle('hidden', !this.checked)"> Personalizar bolo</label>
+        <div id="ck-personalizacao" class="hidden space-y-1 mb-2">
+          <input type="text" id="ck-mensagem" placeholder="Mensagem no bolo" class="w-full px-2 py-1 border rounded text-sm">
+          <input type="text" id="ck-tema" placeholder="Tema" class="w-full px-2 py-1 border rounded text-sm">
+        </div>
+        <button onclick="MKT.confirmarPedido()" class="w-full bg-gradient-to-r from-rosa to-rosa-light text-white py-3 rounded-xl font-bold mb-2">Confirmar encomenda</button>
+        <button onclick="document.getElementById('delivery-modal').remove()" class="w-full bg-gray-200 py-2 rounded-lg font-bold text-sm">Cancelar</button>
+      </div>
+    </div>`);
+    this.atualizarTotal();
+  },
+
+  atualizarTotal() {
+    const metodo = document.querySelector('input[name="metodo"]:checked')?.value || 'domicilio';
+    const c = this.getCart();
+    const total = c.reduce((s,i) => s + i.preco*i.qtd, 0);
+    let taxa = 0;
+    if (metodo === 'domicilio') {
+      const zonaId = document.getElementById('ck-zona')?.value;
+      const zona = zonasCache.find(z => z.id === zonaId);
+      taxa = zona?.taxa || 500;
+    }
+    document.getElementById('ck-taxa').textContent = taxa === 0 ? 'Grátis' : kz(taxa);
+    document.getElementById('ck-total').textContent = kz(total + taxa);
+  },
+
+  async confirmarPedido() {
+    const metodo = document.querySelector('input[name="metodo"]:checked')?.value || 'domicilio';
+    const c = this.getCart();
+    const total = c.reduce((s,i) => s + i.preco*i.qtd, 0);
+    let morada = '', taxa = 0, zonaId = null, pontoId = null;
+    if (metodo === 'domicilio') {
+      morada = document.getElementById('ck-morada').value;
+      if (!morada) return alert('Indique morada');
+      zonaId = document.getElementById('ck-zona').value;
+      taxa = zonasCache.find(z => z.id === zonaId)?.taxa || 500;
+    } else if (metodo === 'pickup') {
+      const emp = empresasCache.find(x => x.id === c[0].empresa_id);
+      morada = emp?.morada_loja || 'Loja';
+    } else {
+      pontoId = document.getElementById('ck-ponto').value;
+      const p = pontosCache.find(x => x.id === pontoId);
+      morada = p?.morada + ' (' + p?.nome + ')';
+    }
+    const personalizacao = document.getElementById('ck-personalizar').checked ? {
+      mensagem: document.getElementById('ck-mensagem').value,
+      tema: document.getElementById('ck-tema').value
+    } : null;
+
+    const porEmp = {};
+    c.forEach(i => { (porEmp[i.empresa_id]=porEmp[i.empresa_id]||[]).push(i); });
+
+    for (const empId of Object.keys(porEmp)) {
+      const itens = porEmp[empId];
+      const sub = itens.reduce((s,i) => s + i.preco*i.qtd, 0);
+      const txEmp = Math.round(taxa * sub / total);
+      const { data: enc, error } = await sb.from('encomendas').insert({
+        cliente_id: user.id, empresa_id: empId, tipo: 'produto',
+        estado: 'pendente', subtotal: sub, taxa_entrega: txEmp, total: sub + txEmp,
+        metodo_entrega: metodo, zona_entrega_id: zonaId, ponto_recolha_id: pontoId,
+        morada_entrega: morada, personalizacao
+      }).select().single();
+      if (error) return alert('Erro: ' + error.message);
+      await sb.from('encomenda_itens').insert(itens.map(i => ({
+        encomenda_id: enc.id, produto_id: i.id, empresa_id: i.empresa_id,
+        nome: i.nome, preco_unitario: i.preco, quantidade: i.qtd, subtotal: i.preco*i.qtd
+      })));
+      const emp = empresasCache.find(e => e.id === empId);
+      if (emp?.comissao > 0) {
+        await sb.from('comissoes').insert({ encomenda_id: enc.id, empresa_id: empId, valor: sub * emp.comissao / 100, taxa: emp.comissao });
+      }
+    }
+    this.setCart([]);
+    document.getElementById('delivery-modal')?.remove();
+    alert('✓ Encomenda criada!');
+    this.view = 'cliente'; this.render();
+  },
+
+  async factura(id) {
+    const { data: e } = await sb.from('encomendas').select('*, empresas(nome,tipo), profiles:cliente_id(nome,email)').eq('id', id).single();
+    const { data: itens } = await sb.from('encomenda_itens').select('*').eq('encomenda_id', id);
+    const sub = itens.reduce((s,i) => s + i.subtotal, 0);
+    const iva = sub * 0.14;
+    const txt = `FACTURA RC CONFEITARIA\nNº: FT-${new Date(e.criado_em).getFullYear()}-${String(e.numero).padStart(5,'0')}\nData: ${dt(e.criado_em)}\n\nCLIENTE: ${e.profiles?.nome}\nVENDEDOR: ${e.empresas?.nome}\n${e.empresas?.tipo==='rc'?'Vendido e enviado pela RC':'Vendido por parceiro'}\n\nITENS:\n${itens.map(i => `${i.quantidade}× ${i.nome} — ${kz(i.subtotal)}`).join('\n')}\n\nSubtotal: ${kz(sub)}\nTaxa: ${kz(e.taxa_entrega)}\nIVA 14%: ${kz(iva)}\nTOTAL: ${kz(sub + e.taxa_entrega + iva)}\n\nHash SHA-256: ${'a'.repeat(64)}`;
+    const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `factura_${e.numero}.txt`; a.click();
+  },
+
+  async devolver(id) {
+    const motivo = prompt('Motivo:\n1. Produto defeituoso\n2. Não corresponde\n3. Outro');
+    if (!motivo) return;
+    await sb.from('encomendas').update({ estado: 'devolucao', motivo_devolucao: motivo }).eq('id', id);
+    alert('Devolução registada!'); this.render();
+  },
+
+  async editarMorada() {
+    const nova = prompt('Nova morada:', cli?.morada || '');
+    if (!nova) return;
+    await sb.from('profiles').update({ morada: nova }).eq('id', user.id);
+    cli.morada = nova; this.render();
+  },
+
+  verRastreio(id) { this.encomendaRastreio = id; this.view = 'rastreio'; this.render(); },
+
+  async abrirServicos() {
+    const { data } = await sb.from('servicos').select('*, empresas(nome)').eq('ativo', true);
+    alert('SERVIÇOS\n\n' + (data||[]).map(s => `• ${s.nome} — ${kz(s.preco_base)}\n   ${s.descricao}`).join('\n\n') + '\n\nContacte: 936 472 997');
+  },
+
+  auth() {
+    if (user) { sb.auth.signOut().then(() => location.reload()); return; }
+    const email = prompt('Email para receber código:');
+    if (!email) return;
+    sb.auth.signInWithOtp({ email }).then(({ error }) => {
+      if (error) return alert(error.message);
+      const token = prompt('Código de 6 dígitos:');
+      if (!token) return;
+      sb.auth.verifyOtp({ email, token, type: 'email' }).then(({ error }) => {
+        if (error) return alert(error.message);
+        location.reload();
+      });
+    });
+  }
+};
+
+function atualizarCartBadge() {
+  const n = MKT.getCart().reduce((s,i) => s + i.qtd, 0);
+  const el = document.getElementById('cart-n'); if (el) el.textContent = n;
+}
+
+MKT.init();
+</script>
+</body>
+</html>

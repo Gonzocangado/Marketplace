@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#3d0e52">
+<meta name="robots" content="noindex, nofollow">
+<title>Gestão | RC Ecosystem</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{roxo:{DEFAULT:'#3d0e52',light:'#5c1a7a'},rosa:{DEFAULT:'#e84b8a',light:'#ff6fa5'}}}}}</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>*:focus-visible{outline:2px solid #e84b8a;outline-offset:2px;border-radius:4px}</style>
+</head>
+<body class="bg-[#fdf8fa] min-h-screen text-[#2a1533]">
+
+<div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-roxo via-roxo-light to-rosa">
+  <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md">
+    <div class="w-16 h-16 rounded-full bg-gradient-to-br from-rosa to-rosa-light grid place-items-center text-white font-black text-xl mx-auto mb-4">RC</div>
+    <h1 class="text-2xl font-black text-roxo text-center mb-1">Gestão RC</h1>
+    <p class="text-sm text-[#6b6470] text-center mb-6">Sistema integrado</p>
+    <form onsubmit="login(event)">
+      <label for="l-email" class="block text-xs font-bold text-[#6b6470] mb-1">Email</label>
+      <input type="email" id="l-email" required autocomplete="email" class="w-full px-3 py-2.5 mb-3 border-2 border-[#f0dfe6] rounded-lg text-sm">
+      <label for="l-pass" class="block text-xs font-bold text-[#6b6470] mb-1">Palavra-passe</label>
+      <input type="password" id="l-pass" required autocomplete="current-password" class="w-full px-3 py-2.5 mb-4 border-2 border-[#f0dfe6] rounded-lg text-sm">
+      <button type="submit" id="btn-login" class="w-full bg-gradient-to-r from-rosa to-rosa-light text-white py-3 rounded-xl font-bold">Entrar</button>
+      <div id="l-erro" class="hidden mt-3 text-red-600 text-sm text-center"></div>
+    </form>
+    <p class="text-xs text-center mt-4"><a href="/" class="text-rosa font-bold">← Voltar ao site</a></p>
+  </div>
+</div>
+
+<div id="painel" class="hidden min-h-screen flex">
+  <aside class="w-60 bg-roxo text-white flex-shrink-0 fixed md:static inset-y-0 z-40 overflow-y-auto">
+    <div class="p-4 border-b border-white/10 flex items-center gap-2">
+      <div class="w-9 h-9 rounded-full bg-gradient-to-br from-rosa to-rosa-light grid place-items-center font-black text-sm">RC</div>
+      <div><div class="font-extrabold text-sm">Gestão</div><div id="user-role" class="text-[10px] uppercase opacity-60"></div></div>
+    </div>
+    <nav class="p-2 space-y-1 text-sm">
+      <button onclick="aba('dashboard')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">📊 Dashboard</button>
+      <button onclick="aba('encomendas')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">📦 Encomendas</button>
+      <button onclick="aba('entregas')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">🛵 Entregas</button>
+      <button onclick="aba('produtos')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">🍰 Produtos</button>
+      <button onclick="aba('clientes')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">👤 Clientes</button>
+      <button onclick="aba('promocoes')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">🎁 Promoções</button>
+      <button onclick="aba('formacoes')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">📝 Formações & Inscrições</button>
+      <button onclick="aba('servicos')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">🎓 Serviços</button>
+      <button onclick="aba('producao')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">👨‍🍳 Produção</button>
+      <button onclick="aba('inventario')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">📦 Inventário</button>
+      <button onclick="aba('financeiro')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">💰 Financeiro</button>
+      <button onclick="aba('funcionarios')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">👥 Funcionários</button>
+      <button onclick="aba('contactos')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">📥 Contactos</button>
+      <button onclick="aba('noticias')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">📰 Notícias</button>
+      <button onclick="aba('relatorios')" class="nav-item w-full text-left px-3 py-2 rounded hover:bg-white/10">📈 Relatórios</button>
+    </nav>
+    <div class="p-3 border-t border-white/10">
+      <div id="user-email" class="text-xs opacity-60 mb-2 truncate"></div>
+      <button onclick="sair()" class="w-full bg-red-500 text-white py-2 rounded text-sm font-bold">Sair</button>
+    </div>
+  </aside>
+  <main class="flex-1 p-4 md:p-8 overflow-auto" id="main"></main>
+</div>
+
+<div id="modal" class="hidden fixed inset-0 bg-black/70 z-[100] items-center justify-center p-4" onclick="if(event.target===this) fecharModal()">
+  <div class="bg-white rounded-2xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto" id="modal-content"></div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://yuwswseroiebnbdlixyr.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_vTAP5nnD4qHLbdlz-tUE4w_iAVenwyG';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let user = null, perfil = null, empresaId = null;
+let _imgFile = null, _imgAtualUrl = null;
+
+const kz = v => new Intl.NumberFormat('pt-AO').format(Math.round(v||0)) + ' Kz';
+const dt = iso => iso ? new Date(iso).toLocaleString('pt-AO',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+const dtShort = iso => iso ? new Date(iso).toLocaleDateString('pt-AO',{day:'2-digit',month:'2-digit'}) : '—';
+function esc(s){const d=document.createElement('div');d.textContent=String(s??'');return d.innerHTML;}
+function badge(e){
+  const c={pendente:'bg-yellow-100 text-yellow-800',confirmado:'bg-blue-100 text-blue-800',producao:'bg-purple-100 text-purple-800',pronto:'bg-indigo-100 text-indigo-800',entrega:'bg-orange-100 text-orange-800',entregue:'bg-green-100 text-green-800',cancelado:'bg-red-100 text-red-800',devolucao:'bg-red-200 text-red-900',aberta:'bg-blue-100 text-blue-800',em_curso:'bg-yellow-100 text-yellow-800',fechada:'bg-green-100 text-green-800'};
+  return `<span class="inline-block text-xs px-2 py-0.5 rounded-full font-bold ${c[e]||'bg-gray-100 text-gray-800'}">${esc(e)}</span>`;
+}
+function abrirModal(h){document.getElementById('modal-content').innerHTML=h;document.getElementById('modal').classList.remove('hidden');document.getElementById('modal').classList.add('flex');}
+function fecharModal(){document.getElementById('modal').classList.add('hidden');document.getElementById('modal').classList.remove('flex');}
+
+async function login(e){
+  e.preventDefault();
+  const btn = document.getElementById('btn-login'); btn.disabled = true; btn.textContent = 'A entrar...';
+  const { data, error } = await sb.auth.signInWithPassword({ email: document.getElementById('l-email').value, password: document.getElementById('l-pass').value });
+  if (error) { document.getElementById('l-erro').textContent = '❌ ' + error.message; document.getElementById('l-erro').classList.remove('hidden'); btn.disabled = false; btn.textContent = 'Entrar'; return; }
+  user = data.user; await carregarPerfil(); mostrarPainel();
+}
+async function carregarPerfil(){
+  const { data } = await sb.from('profiles').select('*').eq('id', user.id).single();
+  perfil = data;
+  empresaId = data.empresa_id || (await sb.from('empresas').select('id').eq('tipo','rc').single()).data.id;
+}
+async function sair(){ await sb.auth.signOut(); location.reload(); }
+async function verificarSessao(){
+  const { data } = await sb.auth.getSession();
+  if (data.session) { user = data.session.user; await carregarPerfil(); if (perfil && ['super_admin','admin','tecnico','funcionario','vendedor'].includes(perfil.role)) mostrarPainel(); }
+}
+function mostrarPainel(){
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('painel').classList.remove('hidden');
+  document.getElementById('user-email').textContent = user.email;
+  document.getElementById('user-role').textContent = perfil.role;
+  aba('dashboard');
+}
+function aba(nome){
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('bg-white/15','font-bold'));
+  if (event?.target) event.target.closest('.nav-item')?.classList.add('bg-white/15','font-bold');
+  const render = {
+    dashboard: renderDashboard, encomendas: renderEncomendas, entregas: renderEntregas,
+    produtos: renderProdutos, clientes: renderClientes, promocoes: renderPromocoes,
+    servicos: renderServicos, formacoes: renderFormacoesAdm, producao: renderProducao, inventario: renderInventario,
+    financeiro: renderFinanceiro, funcionarios: renderFuncionarios, contactos: renderContactos,
+    noticias: renderNoticias, relatorios: renderRelatorios
+  };
+  render[nome]?.();
+}
+
+async function renderDashboard(){
+  const hoje = new Date().toISOString().slice(0,10);
+  const mesInicio = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+  const [{ data: encHoje }, { data: encMes }, { data: alertas }] = await Promise.all([
+    sb.from('encomendas').select('id').eq('empresa_id', empresaId).gte('criado_em', hoje),
+    sb.from('encomendas').select('total').eq('empresa_id', empresaId).gte('criado_em', mesInicio).neq('estado','cancelado'),
+    sb.from('alertas').select('*').eq('resolvido', false)
+  ]);
+  document.getElementById('main').innerHTML = `
+    <h1 class="text-2xl font-black text-roxo mb-4">Dashboard</h1>
+    <div class="grid md:grid-cols-3 gap-3 mb-5">
+      <div class="bg-white rounded-2xl p-4 border-l-4 border-rosa"><div class="text-xs uppercase font-bold text-[#6b6470]">Hoje</div><div class="text-3xl font-black text-roxo">${encHoje?.length||0}</div></div>
+      <div class="bg-white rounded-2xl p-4 border-l-4 border-roxo"><div class="text-xs uppercase font-bold text-[#6b6470]">Receita mês</div><div class="text-xl font-black text-roxo">${kz((encMes||[]).reduce((s,e)=>s+e.total,0))}</div></div>
+      <div class="bg-white rounded-2xl p-4 border-l-4 border-yellow-500"><div class="text-xs uppercase font-bold text-[#6b6470]">Alertas</div><div class="text-3xl font-black text-yellow-600">${alertas?.length||0}</div></div>
+    </div>
+    <div class="bg-white rounded-2xl p-5"><h2 class="font-black text-roxo mb-3">🔔 Alertas</h2>
+      ${(alertas||[]).length ? alertas.map(a => `<div class="p-3 rounded-lg bg-red-50 text-sm mb-2 flex justify-between"><span>${esc(a.mensagem)}</span><button onclick="resolverAlerta('${a.id}')" class="text-xs bg-red-500 text-white px-2 py-1 rounded font-bold">Resolver</button></div>`).join('') : '<p class="text-sm text-[#6b6470]">Sem alertas.</p>'}
+    </div>`;
+}
+async function resolverAlerta(id){ await sb.from('alertas').update({resolvido:true}).eq('id',id); renderDashboard(); }
+
+async function renderEncomendas(){
+  const { data } = await sb.from('encomendas').select('*, profiles:cliente_id(nome)').eq('empresa_id', empresaId).order('criado_em',{ascending:false}).limit(50);
+  document.getElementById('main').innerHTML = `<h1 class="text-2xl font-black text-roxo mb-4">Encomendas</h1>
+    <div class="space-y-2">${(data||[]).map(e => `
+      <div class="bg-white rounded-xl p-4">
+        <div class="flex justify-between items-start flex-wrap gap-2 mb-2">
+          <div><div class="font-black text-roxo">#${String(e.numero).padStart(4,'0')} · ${esc(e.profiles?.nome)}</div>
+            <div class="text-xs text-[#6b6470]">${dt(e.criado_em)} · ${esc(e.metodo_entrega)}</div>
+            <div class="text-xs text-[#6b6470]">📍 ${esc(e.morada_entrega||'—')}</div>
+          </div>
+          <div class="text-right"><div class="text-lg font-black text-rosa">${kz(e.total)}</div>${badge(e.estado)}</div>
+        </div>
+        <div class="flex gap-1 flex-wrap text-xs">
+          ${e.estado === 'pendente' ? `<button onclick="mudarEstado('${e.id}','confirmado')" class="px-2 py-1 rounded bg-green-600 text-white font-bold">Confirmar</button>` : ''}
+          ${e.estado === 'confirmado' ? `<button onclick="mudarEstado('${e.id}','producao')" class="px-2 py-1 rounded bg-blue-600 text-white font-bold">Produção</button>` : ''}
+          ${e.estado === 'producao' ? `<button onclick="mudarEstado('${e.id}','pronto')" class="px-2 py-1 rounded bg-indigo-600 text-white font-bold">Pronto</button>` : ''}
+          ${e.estado === 'pronto' ? `<button onclick="mudarEstado('${e.id}','entrega')" class="px-2 py-1 rounded bg-purple-600 text-white font-bold">Enviar</button>` : ''}
+          ${e.estado === 'entrega' ? `<button onclick="mudarEstado('${e.id}','entregue')" class="px-2 py-1 rounded bg-green-700 text-white font-bold">Entregue</button>` : ''}
+          ${!['entregue','cancelado'].includes(e.estado) ? `<button onclick="mudarEstado('${e.id}','cancelado')" class="px-2 py-1 rounded bg-red-600 text-white font-bold">Cancelar</button>` : ''}
+        </div>
+      </div>`).join('') || '<p class="text-center text-[#6b6470] py-8">Sem encomendas.</p>'}
+    </div>`;
+}
+async function mudarEstado(id, novo){ await sb.from('encomendas').update({estado:novo}).eq('id',id); renderEncomendas(); }
+
+async function renderEntregas(){
+  const [{ data: enc }, { data: ests }] = await Promise.all([
+    sb.from('encomendas').select('*, profiles:cliente_id(nome), estafetas(nome)').eq('empresa_id', empresaId).in('estado',['pronto','entrega']),
+    sb.from('estafetas').select('*').eq('empresa_id', empresaId).eq('ativo', true)
+  ]);
+  document.getElementById('main').innerHTML = `<h1 class="text-2xl font-black text-roxo mb-4">🛵 Entregas</h1>
+    <div class="space-y-2">${(enc||[]).map(e => `
+      <div class="bg-white rounded-xl p-4">
+        <div class="flex justify-between items-start flex-wrap gap-2 mb-2">
+          <div><div class="font-black text-roxo">#${String(e.numero).padStart(4,'0')} · ${esc(e.profiles?.nome)}</div>
+            <div class="text-xs text-[#6b6470]">📍 ${esc(e.morada_entrega)}</div>
+            ${e.estafetas ? `<div class="text-xs text-green-600 font-bold mt-1">🛵 ${esc(e.estafetas.nome)}</div>` : ''}
+          </div>
+          <div>${badge(e.estado)}</div>
+        </div>
+        ${!e.estafeta_id ? `<select onchange="atribuirEstafeta('${e.id}', this.value)" class="text-xs px-2 py-1 border rounded"><option value="">Atribuir estafeta...</option>${(ests||[]).map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join('')}</select>` : ''}
+      </div>`).join('') || '<p class="text-center text-[#6b6470] py-8">Sem entregas.</p>'}
+    </div>`;
+}
+async function atribuirEstafeta(id, estId){ if (!estId) return; await sb.from('encomendas').update({estafeta_id:estId}).eq('id',id); renderEntregas(); }
+
+async function renderProdutos(){
+  const { data } = await sb.from('produtos').select('*').eq('empresa_id', empresaId).order('nome');
+  document.getElementById('main').innerHTML = `
+    <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
+      <h1 class="text-2xl font-black text-roxo">🍰 Produtos</h1>
+      <button onclick="abrirProduto()" class="bg-rosa text-white px-4 py-2 rounded-lg font-bold text-sm">+ Novo Produto</button>
+    </div>
+    <div class="grid md:grid-cols-3 gap-3 mb-4">
+      <div class="bg-white rounded-2xl p-4 border-l-4 border-roxo"><div class="text-xs uppercase font-bold text-[#6b6470]">Total</div><div class="text-2xl font-black text-roxo">${(data||[]).length}</div></div>
+      <div class="bg-white rounded-2xl p-4 border-l-4 border-green-500"><div class="text-xs uppercase font-bold text-[#6b6470]">Com imagem</div><div class="text-2xl font-black text-green-600">${(data||[]).filter(p=>p.imagem_url).length}</div></div>
+      <div class="bg-white rounded-2xl p-4 border-l-4 border-yellow-500"><div class="text-xs uppercase font-bold text-[#6b6470]">Sem imagem</div><div class="text-2xl font-black text-yellow-600">${(data||[]).filter(p=>!p.imagem_url).length}</div></div>
+    </div>
+    <div class="space-y-2">
+      ${(data||[]).map(p => `
+        <div class="bg-white rounded-xl p-3 flex items-center gap-3 flex-wrap">
+          <div class="w-16 h-16 rounded-lg overflow-hidden bg-gradient-to-br from-[#fbe7f0] to-[#f5e0ea] flex-shrink-0 relative">
+            ${p.imagem_url ? `<img src="${esc(p.imagem_url)}" alt="${esc(p.nome)}" class="absolute inset-0 w-full h-full object-cover" loading="lazy" onerror="this.remove()">` : ''}
+            <div class="absolute inset-0 grid place-items-center text-2xl pointer-events-none">${p.imagem_emoji||'🍰'}</div>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="font-black text-roxo text-sm">${esc(p.nome)}</div>
+            <div class="text-xs text-[#6b6470]">${esc(p.categoria)} · ${kz(p.preco)} · Stock: ${p.stock}</div>
+          </div>
+          <div class="flex gap-1 text-xs">
+            <button onclick="abrirProduto('${p.id}')" class="px-2 py-1 rounded bg-blue-600 text-white font-bold">Editar</button>
+            <button onclick="toggleProduto('${p.id}', ${!p.ativo})" class="px-2 py-1 rounded ${p.ativo?'bg-green-600':'bg-gray-400'} text-white font-bold">${p.ativo?'Ativo':'Inativo'}</button>
+            ${perfil.role === 'super_admin' ? `<button onclick="apagarProduto('${p.id}')" class="px-2 py-1 rounded bg-red-600 text-white font-bold">×</button>` : ''}
+          </div>
+        </div>`).join('') || '<p class="text-center text-[#6b6470] py-8">Sem produtos.</p>'}
+    </div>`;
+}
+async function abrirProduto(id){
+  _imgFile = null; _imgAtualUrl = null;
+  let p = { nome:'', categoria:'Bolos', descricao:'', preco:0, custo:null, stock:0, stock_minimo:5, imagem_emoji:'🍰', imagem_url:null, alergenios:[], ativo:true };
+  if (id) { const { data } = await sb.from('produtos').select('*').eq('id',id).single(); if (data) { p = data; _imgAtualUrl = data.imagem_url; } }
+  abrirModal(`
+    <h2 class="text-xl font-black text-roxo mb-3">${id?'Editar':'Novo'} Produto</h2>
+    <form onsubmit="guardarProduto(event,'${id||''}')" class="space-y-3">
+      <div>
+        <span class="block text-xs font-bold text-[#6b6470] mb-1">Imagem</span>
+        <div class="flex gap-3 items-center">
+          <div id="img-preview" class="w-24 h-24 rounded-xl bg-gradient-to-br from-[#fbe7f0] to-[#f5e0ea] overflow-hidden flex-shrink-0 relative grid place-items-center text-4xl">
+            ${p.imagem_url ? `<img src="${esc(p.imagem_url)}" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()"><span class="pointer-events-none">${p.imagem_emoji||'🍰'}</span>` : `<span>${p.imagem_emoji||'🍰'}</span>`}
+          </div>
+          <div class="flex-1">
+            <input type="file" id="prod-img" accept="image/jpeg,image/png,image/webp" onchange="previewImagem(event)" class="hidden">
+            <button type="button" onclick="document.getElementById('prod-img').click()" class="w-full bg-roxo text-white py-2 rounded-lg font-bold text-sm mb-1">📷 Escolher</button>
+            <button type="button" onclick="removerImagem()" class="w-full bg-red-100 text-red-700 py-1.5 rounded-lg font-bold text-xs">🗑 Remover</button>
+            <p class="text-[10px] text-[#6b6470] mt-1">JPG/PNG/WebP · máx. 5 MB</p>
+          </div>
+        </div>
+      </div>
+      <input id="prod-emoji" value="${esc(p.imagem_emoji||'🍰')}" maxlength="4" class="w-20 px-2 py-1 border-2 border-[#f0dfe6] rounded text-center text-lg">
+      <label for="prod-nome" class="block text-xs font-bold text-[#6b6470]">Nome *</label>
+      <input id="prod-nome" value="${esc(p.nome)}" required class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+      <label for="prod-desc" class="block text-xs font-bold text-[#6b6470]">Descrição</label>
+      <textarea id="prod-desc" rows="2" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">${esc(p.descricao||'')}</textarea>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label for="prod-cat" class="block text-xs font-bold text-[#6b6470]">Categoria</label>
+          <select id="prod-cat" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+            ${['Bolos','Doces','Salgados','Packs','Pratos','Bebidas','Kits','Outros'].map(c => `<option ${p.categoria===c?'selected':''}>${c}</option>`).join('')}
+          </select></div>
+        <div><label for="prod-preco" class="block text-xs font-bold text-[#6b6470]">Preço (Kz) *</label>
+          <input type="number" id="prod-preco" value="${p.preco||0}" required min="0" step="0.01" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm"></div>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div><label for="prod-custo" class="block text-xs font-bold text-[#6b6470]">Custo</label><input type="number" id="prod-custo" value="${p.custo||''}" class="w-full px-2 py-1.5 border-2 border-[#f0dfe6] rounded-lg text-sm"></div>
+        <div><label for="prod-stock" class="block text-xs font-bold text-[#6b6470]">Stock</label><input type="number" id="prod-stock" value="${p.stock||0}" required class="w-full px-2 py-1.5 border-2 border-[#f0dfe6] rounded-lg text-sm"></div>
+        <div><label for="prod-min" class="block text-xs font-bold text-[#6b6470]">Mín.</label><input type="number" id="prod-min" value="${p.stock_minimo||5}" required class="w-full px-2 py-1.5 border-2 border-[#f0dfe6] rounded-lg text-sm"></div>
+      </div>
+      <label for="prod-alerg" class="block text-xs font-bold text-[#6b6470]">Alergénios (separar por vírgulas)</label>
+      <input id="prod-alerg" value="${esc((p.alergenios||[]).join(', '))}" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm" placeholder="leite, ovos, gluten">
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="fecharModal()" class="flex-1 bg-gray-200 py-2 rounded-lg font-bold">Cancelar</button>
+        <button type="submit" id="btn-save-prod" class="flex-1 bg-rosa text-white py-2 rounded-lg font-bold">Guardar</button>
+      </div>
+    </form>
+  `);
+}
+function previewImagem(e){
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 5*1024*1024) return alert('Máx 5 MB');
+  if (!f.type.startsWith('image/')) return alert('Ficheiro inválido');
+  _imgFile = f;
+  const url = URL.createObjectURL(f);
+  const emoji = document.getElementById('prod-emoji').value || '🍰';
+  document.getElementById('img-preview').innerHTML = `<img src="${url}" class="absolute inset-0 w-full h-full object-cover"><span class="pointer-events-none">${emoji}</span>`;
+}
+function removerImagem(){
+  _imgFile = null; _imgAtualUrl = null;
+  const emoji = document.getElementById('prod-emoji').value || '🍰';
+  document.getElementById('img-preview').innerHTML = `<span>${emoji}</span>`;
+}
+async function uploadImagem(file){
+  const ext = (file.name.split('.').pop()||'jpg').toLowerCase();
+  const name = `prod-${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
+  const { error } = await sb.storage.from('produtos-imagens').upload(name, file, {cacheControl:'3600', contentType:file.type});
+  if (error) throw error;
+  const { data } = sb.storage.from('produtos-imagens').getPublicUrl(name);
+  return data.publicUrl;
+}
+async function guardarProduto(e, id){
+  e.preventDefault();
+  const btn = document.getElementById('btn-save-prod'); btn.disabled = true; btn.textContent = 'A guardar...';
+  try {
+    let imagem_url = _imgAtualUrl;
+    if (_imgFile) imagem_url = await uploadImagem(_imgFile);
+    const payload = {
+      empresa_id: empresaId,
+      nome: document.getElementById('prod-nome').value.trim(),
+      descricao: document.getElementById('prod-desc').value.trim() || null,
+      categoria: document.getElementById('prod-cat').value,
+      preco: +document.getElementById('prod-preco').value,
+      custo: +document.getElementById('prod-custo').value || null,
+      stock: +document.getElementById('prod-stock').value,
+      stock_minimo: +document.getElementById('prod-min').value,
+      imagem_url, imagem_emoji: document.getElementById('prod-emoji').value || '🍰',
+      alergenios: document.getElementById('prod-alerg').value.split(',').map(x=>x.trim()).filter(Boolean)
+    };
+    const res = id ? await sb.from('produtos').update(payload).eq('id',id) : await sb.from('produtos').insert(payload);
+    if (res.error) throw res.error;
+    fecharModal(); renderProdutos();
+  } catch(err) { alert('Erro: ' + err.message); btn.disabled = false; btn.textContent = 'Guardar'; }
+}
+async function toggleProduto(id, ativo){ await sb.from('produtos').update({ativo}).eq('id',id); renderProdutos(); }
+async function apagarProduto(id){ if (!confirm('Apagar produto?')) return; await sb.from('produtos').delete().eq('id',id); renderProdutos(); }
+
+async function renderClientes(){
+  const { data } = await sb.from('clientes').select('*').eq('empresa_id',empresaId).order('criado_em',{ascending:false});
+  document.getElementById('main').innerHTML = `
+    <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
+      <h1 class="text-2xl font-black text-roxo">👤 Clientes</h1>
+      <button onclick="abrirCliente()" class="bg-rosa text-white px-4 py-2 rounded-lg font-bold text-sm">+ Novo Cliente</button>
+    </div>
+    <div class="space-y-2">
+      ${(data||[]).map(c => `
+        <div class="bg-white rounded-xl p-4 flex justify-between items-start flex-wrap gap-2">
+          <div class="flex-1 min-w-0">
+            <div class="font-black text-roxo">${esc(c.nome)} <span class="text-xs bg-roxo/10 text-roxo px-2 py-0.5 rounded-full ml-1">${esc(c.tipo)}</span></div>
+            <div class="text-xs text-[#6b6470]">📞 ${esc(c.telefone)} ${c.email?'· ✉️ '+esc(c.email):''}</div>
+            ${c.morada?`<div class="text-xs text-[#6b6470]">📍 ${esc(c.morada)}</div>`:''}
+          </div>
+          <div class="flex gap-1 text-xs">
+            <button onclick="abrirCliente('${c.id}')" class="px-2 py-1 rounded bg-blue-600 text-white font-bold">Editar</button>
+            ${perfil.role==='super_admin'?`<button onclick="apagarCliente('${c.id}')" class="px-2 py-1 rounded bg-red-600 text-white font-bold">×</button>`:''}
+          </div>
+        </div>`).join('') || '<p class="text-center text-[#6b6470] py-8">Sem clientes.</p>'}
+    </div>`;
+}
+async function abrirCliente(id){
+  let c = { nome:'', email:'', telefone:'', nif:'', morada:'', tipo:'individual', origem:'presencial' };
+  if (id) { const { data } = await sb.from('clientes').select('*').eq('id',id).single(); c = data; }
+  abrirModal(`
+    <h2 class="text-xl font-black text-roxo mb-3">${id?'Editar':'Novo'} Cliente</h2>
+    <form onsubmit="guardarCliente(event,'${id||''}')" class="space-y-2">
+      <input id="cli-nome" placeholder="Nome *" value="${esc(c.nome)}" required class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+      <div class="grid grid-cols-2 gap-2">
+        <input id="cli-tel" placeholder="Telefone *" value="${esc(c.telefone)}" required class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+        <input id="cli-email" type="email" placeholder="Email" value="${esc(c.email||'')}" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="cli-nif" placeholder="NIF" value="${esc(c.nif||'')}" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+        <select id="cli-tipo" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+          <option value="individual" ${c.tipo==='individual'?'selected':''}>Individual</option>
+          <option value="recorrente" ${c.tipo==='recorrente'?'selected':''}>Recorrente</option>
+          <option value="corporativo" ${c.tipo==='corporativo'?'selected':''}>Corporativo</option>
+          <option value="vip" ${c.tipo==='vip'?'selected':''}>VIP</option>
+        </select>
+      </div>
+      <input id="cli-morada" placeholder="Morada" value="${esc(c.morada||'')}" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+      <select id="cli-origem" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+        <option value="presencial" ${c.origem==='presencial'?'selected':''}>Presencial</option>
+        <option value="site" ${c.origem==='site'?'selected':''}>Site</option>
+        <option value="whatsapp" ${c.origem==='whatsapp'?'selected':''}>WhatsApp</option>
+        <option value="telefone" ${c.origem==='telefone'?'selected':''}>Telefone</option>
+      </select>
+      <div class="flex gap-2">
+        <button type="button" onclick="fecharModal()" class="flex-1 bg-gray-200 py-2 rounded-lg font-bold">Cancelar</button>
+        <button type="submit" class="flex-1 bg-rosa text-white py-2 rounded-lg font-bold">Guardar</button>
+      </div>
+    </form>
+  `);
+}
+async function guardarCliente(e, id){
+  e.preventDefault();
+  const payload = {
+    empresa_id: empresaId,
+    nome: document.getElementById('cli-nome').value.trim(),
+    telefone: document.getElementById('cli-tel').value.trim(),
+    email: document.getElementById('cli-email').value.trim() || null,
+    nif: document.getElementById('cli-nif').value.trim() || null,
+    morada: document.getElementById('cli-morada').value.trim() || null,
+    tipo: document.getElementById('cli-tipo').value,
+    origem: document.getElementById('cli-origem').value
+  };
+  const res = id ? await sb.from('clientes').update(payload).eq('id',id) : await sb.from('clientes').insert(payload);
+  if (res.error) return alert('Erro: ' + res.error.message);
+  fecharModal(); renderClientes();
+}
+async function apagarCliente(id){ if(!confirm('Apagar cliente?')) return; await sb.from('clientes').delete().eq('id',id); renderClientes(); }
+
+async function renderPromocoes(){
+  const { data } = await sb.from('promocoes').select('*').eq('empresa_id',empresaId).order('criado_em',{ascending:false});
+  document.getElementById('main').innerHTML = `
+    <div class="flex justify-between items-center mb-4">
+      <h1 class="text-2xl font-black text-roxo">🎁 Promoções</h1>
+      <button onclick="abrirPromocao()" class="bg-rosa text-white px-4 py-2 rounded-lg font-bold text-sm">+ Nova</button>
+    </div>
+    <div class="space-y-2">
+      ${(data||[]).map(p => {
+        const exp = new Date(p.data_fim) < new Date();
+        return `<div class="bg-white rounded-xl p-4 ${exp||!p.ativo?'opacity-60':''}">
+          <div class="flex justify-between items-start flex-wrap gap-2">
+            <div class="flex-1">
+              <div class="font-black text-roxo">${esc(p.nome)} ${p.codigo?`<span class="text-xs bg-roxo/10 text-roxo px-2 py-0.5 rounded ml-1 font-mono">${esc(p.codigo)}</span>`:''}</div>
+              <div class="text-xs text-[#6b6470]">${esc(p.descricao||'')}</div>
+              <div class="text-xs text-[#6b6470] mt-1"><strong>${p.tipo==='percentual'?p.valor+'%':kz(p.valor)}</strong> · ${dtShort(p.data_inicio)} → ${dtShort(p.data_fim)}${exp?' · <span class="text-red-600 font-bold">EXPIRADA</span>':''}</div>
+            </div>
+            <div class="flex gap-1 text-xs">
+              <button onclick="togglePromo('${p.id}',${!p.ativo})" class="px-2 py-1 rounded ${p.ativo?'bg-green-600':'bg-gray-400'} text-white font-bold">${p.ativo?'Ativa':'Inativa'}</button>
+              ${perfil.role==='super_admin'?`<button onclick="apagarPromo('${p.id}')" class="px-2 py-1 rounded bg-red-600 text-white font-bold">×</button>`:''}
+            </div>
+          </div>
+        </div>`;
+      }).join('') || '<p class="text-center text-[#6b6470] py-8">Sem promoções.</p>'}
+    </div>`;
+}
+async function abrirPromocao(){
+  abrirModal(`
+    <h2 class="text-xl font-black text-roxo mb-3">Nova Promoção</h2>
+    <form onsubmit="guardarPromocao(event)" class="space-y-2">
+      <input id="pr-nome" placeholder="Nome *" required class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+      <textarea id="pr-desc" placeholder="Descrição" rows="2" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm"></textarea>
+      <div class="grid grid-cols-2 gap-2">
+        <select id="pr-tipo" class="px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+          <option value="percentual">% Desconto</option>
+          <option value="valor_fixo">Valor fixo</option>
+        </select>
+        <input id="pr-valor" type="number" placeholder="Valor" class="px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+      </div>
+      <input id="pr-codigo" placeholder="Código (opcional)" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm font-mono uppercase">
+      <div class="grid grid-cols-2 gap-2">
+        <input id="pr-inicio" type="date" required class="px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+        <input id="pr-fim" type="date" required class="px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="fecharModal()" class="flex-1 bg-gray-200 py-2 rounded-lg font-bold">Cancelar</button>
+        <button type="submit" class="flex-1 bg-rosa text-white py-2 rounded-lg font-bold">Criar</button>
+      </div>
+    </form>
+  `);
+  const hoje = new Date().toISOString().slice(0,10);
+  const futuro = new Date(Date.now()+90*86400000).toISOString().slice(0,10);
+  document.getElementById('pr-inicio').value = hoje;
+  document.getElementById('pr-fim').value = futuro;
+}
+async function guardarPromocao(e){
+  e.preventDefault();
+  const payload = {
+    empresa_id: empresaId,
+    nome: document.getElementById('pr-nome').value.trim(),
+    descricao: document.getElementById('pr-desc').value.trim() || null,
+    tipo: document.getElementById('pr-tipo').value,
+    valor: +document.getElementById('pr-valor').value || 0,
+    codigo: document.getElementById('pr-codigo').value.trim().toUpperCase() || null,
+    data_inicio: document.getElementById('pr-inicio').value,
+    data_fim: document.getElementById('pr-fim').value
+  };
+  const { error } = await sb.from('promocoes').insert(payload);
+  if (error) return alert('Erro: ' + error.message);
+  fecharModal(); renderPromocoes();
+}
+async function togglePromo(id, ativo){ await sb.from('promocoes').update({ativo}).eq('id',id); renderPromocoes(); }
+async function apagarPromo(id){ if(!confirm('Apagar promoção?')) return; await sb.from('promocoes').delete().eq('id',id); renderPromocoes(); }
+
+async function renderServicos(){
+  const { data } = await sb.from('servicos').select('*').eq('empresa_id',empresaId).order('nome');
+  document.getElementById('main').innerHTML = `<h1 class="text-2xl font-black text-roxo mb-4">🎓 Serviços</h1>
+    <div class="space-y-2">
+      ${(data||[]).map(s => `<div class="bg-white rounded-xl p-4 flex justify-between items-start flex-wrap gap-2">
+        <div><div class="font-black text-roxo">${esc(s.nome)}</div><div class="text-xs text-[#6b6470]">${esc(s.tipo)}</div><p class="text-xs text-[#6b6470] mt-1">${esc(s.descricao||'')}</p></div>
+        <div class="font-black text-rosa">${s.preco_base>0?kz(s.preco_base):'Sob orçamento'}</div>
+      </div>`).join('') || '<p class="text-center text-[#6b6470] py-8">Sem serviços.</p>'}
+    </div>`;
+}
+
+async function renderProducao(){
+  const { data } = await sb.from('ordens_producao').select('*, produtos(nome)').eq('empresa_id',empresaId).order('criado_em',{ascending:false});
+  document.getElementById('main').innerHTML = `<h1 class="text-2xl font-black text-roxo mb-4">👨‍🍳 Produção</h1>
+    <div class="space-y-2">${(data||[]).map(o => `<div class="bg-white rounded-xl p-4 flex justify-between items-center flex-wrap gap-2">
+      <div><div class="font-black text-roxo">${esc(o.produtos?.nome)}</div><div class="text-xs text-[#6b6470]">Planeado: ${o.quantidade_planejada} · Realizado: ${o.quantidade_realizada} · ${badge(o.estado)}</div></div>
+      <div class="flex gap-1 text-xs">
+        ${o.estado==='aberta'?`<button onclick="iniciarProducao('${o.id}')" class="px-2 py-1 rounded bg-blue-600 text-white font-bold">Iniciar</button>`:''}
+        ${o.estado==='em_curso'?`<button onclick="fecharProducao('${o.id}',${o.quantidade_planejada})" class="px-2 py-1 rounded bg-green-600 text-white font-bold">Fechar</button>`:''}
+      </div>
+    </div>`).join('') || '<p class="text-center text-[#6b6470] py-8">Sem ordens.</p>'}</div>`;
+}
+async function iniciarProducao(id){ await sb.from('ordens_producao').update({estado:'em_curso',inicio:new Date().toISOString()}).eq('id',id); renderProducao(); }
+async function fecharProducao(id, plan){
+  const q = prompt('Quantidade produzida:', plan); if (q === null) return;
+  await sb.from('ordens_producao').update({estado:'fechada',quantidade_realizada:+q,fim:new Date().toISOString()}).eq('id',id);
+  const { data: o } = await sb.from('ordens_producao').select('produto_id').eq('id',id).single();
+  await sb.from('movimentos_inventario').insert({produto_id:o.produto_id,tipo:'entrada',quantidade:+q,motivo:'Produção',responsavel_id:user.id});
+  renderProducao();
+}
+
+async function renderInventario(){
+  const { data } = await sb.from('produtos').select('*').eq('empresa_id',empresaId).eq('ativo',true).order('nome');
+  document.getElementById('main').innerHTML = `<h1 class="text-2xl font-black text-roxo mb-4">📦 Inventário</h1>
+    <div class="bg-white rounded-2xl p-4 mb-4"><form onsubmit="registarMov(event)" class="grid md:grid-cols-4 gap-2">
+      <select id="mov-prod" required class="px-2 py-1.5 border rounded text-sm">${(data||[]).map(p=>`<option value="${p.id}">${esc(p.nome)} (${p.stock})</option>`).join('')}</select>
+      <select id="mov-tipo" class="px-2 py-1.5 border rounded text-sm"><option value="entrada">Entrada</option><option value="saida">Saída</option><option value="queima">Queima</option></select>
+      <input type="number" id="mov-qtd" required min="1" placeholder="Qtd" class="px-2 py-1.5 border rounded text-sm">
+      <button class="bg-rosa text-white rounded font-bold text-sm">Registar</button>
+    </form></div>
+    <div class="space-y-2">${(data||[]).map(p => {
+      const baixo = p.stock <= p.stock_minimo;
+      return `<div class="bg-white rounded-xl p-3 flex justify-between items-center ${baixo?'border-l-4 border-red-500':''}">
+        <div><strong class="text-roxo">${esc(p.nome)}</strong><div class="text-xs text-[#6b6470]">Mín: ${p.stock_minimo}</div></div>
+        <div class="font-black ${baixo?'text-red-600':'text-roxo'} text-lg">${p.stock}</div>
+      </div>`;
+    }).join('')}</div>`;
+}
+async function registarMov(e){
+  e.preventDefault();
+  await sb.from('movimentos_inventario').insert({produto_id:document.getElementById('mov-prod').value,tipo:document.getElementById('mov-tipo').value,quantidade:+document.getElementById('mov-qtd').value,responsavel_id:user.id});
+  renderInventario();
+}
+
+async function renderFinanceiro(){
+  const [{ data: movs }, { data: contas }] = await Promise.all([
+    sb.from('movimentos').select('*').eq('empresa_id',empresaId).order('data',{ascending:false}).limit(30),
+    sb.from('contas').select('*').eq('empresa_id',empresaId)
+  ]);
+  const e = (movs||[]).filter(m=>m.tipo==='entrada').reduce((s,m)=>s+m.valor,0);
+  const s = (movs||[]).filter(m=>m.tipo==='saida').reduce((s,m)=>s+m.valor,0);
+  const si = (contas||[]).reduce((s,c)=>s+(c.saldo_inicial||0),0);
+  document.getElementById('main').innerHTML = `<h1 class="text-2xl font-black text-roxo mb-4">💰 Financeiro</h1>
+    <div class="grid md:grid-cols-3 gap-3 mb-4">
+      <div class="bg-white rounded-2xl p-4"><div class="text-xs uppercase text-[#6b6470]">Saldo</div><div class="text-2xl font-black text-roxo">${kz(si+e-s)}</div></div>
+      <div class="bg-white rounded-2xl p-4"><div class="text-xs uppercase text-[#6b6470]">Entradas</div><div class="text-2xl font-black text-green-600">+${kz(e)}</div></div>
+      <div class="bg-white rounded-2xl p-4"><div class="text-xs uppercase text-[#6b6470]">Saídas</div><div class="text-2xl font-black text-red-600">−${kz(s)}</div></div>
+    </div>
+    <div class="space-y-1">${(movs||[]).map(m=>`<div class="bg-white rounded p-3 text-sm flex justify-between"><span class="${m.tipo==='entrada'?'text-green-600':'text-red-600'} font-bold">${m.tipo==='entrada'?'+':'−'} ${kz(m.valor)}</span><span class="text-xs text-[#6b6470]">${esc(m.descricao)}</span></div>`).join('')}</div>`;
+}
+
+async function renderFuncionarios(){
+  const { data } = await sb.from('funcionarios').select('*, profiles:profile_id(nome,email,role)').eq('empresa_id',empresaId);
+  document.getElementById('main').innerHTML = `<h1 class="text-2xl font-black text-roxo mb-4">👥 Funcionários</h1>
+    <div class="space-y-2">${(data||[]).map(f=>`<div class="bg-white rounded-xl p-4">
+      <div class="font-black text-roxo">${esc(f.profiles?.nome)}</div>
+      <div class="text-xs text-[#6b6470]">${esc(f.cargo)} · ${esc(f.profiles?.role)} · ${esc(f.profiles?.email)}</div>
+    </div>`).join('') || '<p class="text-center text-[#6b6470] py-8">Sem funcionários.</p>'}</div>`;
+}
+
+async function renderContactos(){
+  const { data } = await sb.from('contactos').select('*').order('data_envio',{ascending:false}).limit(50);
+  document.getElementById('main').innerHTML = `<h1 class="text-2xl font-black text-roxo mb-4">📥 Contactos recebidos</h1>
+    <div class="space-y-2">${(data||[]).map(c=>`<div class="bg-white rounded-xl p-4 ${c.lido?'':'border-l-4 border-rosa'}">
+      <div class="flex justify-between items-start gap-2 mb-2">
+        <div><div class="font-black text-roxo text-sm">${esc(c.nome)}</div><div class="text-xs text-[#6b6470]">${esc(c.contacto)} · ${esc(c.assunto)}</div></div>
+        <div class="text-xs text-[#6b6470]">${dtShort(c.data_envio)}</div>
+      </div>
+      <p class="text-sm text-[#6b6470] bg-[#fdf8fa] rounded p-2 whitespace-pre-line">${esc(c.mensagem)}</p>
+    </div>`).join('') || '<p class="text-center text-[#6b6470] py-8">Sem mensagens.</p>'}</div>`;
+}
+
+async function renderNoticias(){
+  const { data } = await sb.from('noticias').select('*').order('data_publicacao',{ascending:false});
+  document.getElementById('main').innerHTML = `<h1 class="text-2xl font-black text-roxo mb-4">📰 Notícias</h1>
+    <div class="bg-white rounded-2xl p-4 mb-4">
+      <form onsubmit="criarNoticia(event)" class="space-y-2">
+        <input id="nt-titulo" placeholder="Título" required class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+        <textarea id="nt-conteudo" placeholder="Conteúdo" required rows="3" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm"></textarea>
+        <button class="bg-rosa text-white px-4 py-2 rounded-lg font-bold text-sm">Publicar</button>
+      </form>
+    </div>
+    <div class="space-y-2">${(data||[]).map(n=>`<div class="bg-white rounded-xl p-4 flex justify-between items-start gap-2">
+      <div class="flex-1"><div class="font-black text-roxo">${esc(n.titulo)}</div><div class="text-xs text-[#6b6470]">${dtShort(n.data_publicacao)}</div></div>
+      <button onclick="apagarNoticia('${n.id}')" class="text-xs bg-red-600 text-white px-2 py-1 rounded font-bold">×</button>
+    </div>`).join('')}</div>`;
+}
+async function criarNoticia(e){
+  e.preventDefault();
+  await sb.from('noticias').insert({titulo:document.getElementById('nt-titulo').value,conteudo:document.getElementById('nt-conteudo').value,ativo:true});
+  renderNoticias();
+}
+async function apagarNoticia(id){ if(!confirm('Apagar?')) return; await sb.from('noticias').delete().eq('id',id); renderNoticias(); }
+
+async function renderRelatorios(){
+  document.getElementById('main').innerHTML = `<h1 class="text-2xl font-black text-roxo mb-4">📈 Relatórios</h1>
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="bg-white rounded-2xl p-5"><h2 class="font-black text-roxo mb-3">Exportar</h2>
+        <button onclick="exportarCSV('encomendas')" class="w-full bg-roxo text-white py-2 rounded font-bold text-sm mb-2">Encomendas CSV</button>
+        <button onclick="exportarCSV('financeiro')" class="w-full bg-roxo text-white py-2 rounded font-bold text-sm mb-2">Financeiro CSV</button>
+        <button onclick="exportarCSV('inventario')" class="w-full bg-roxo text-white py-2 rounded font-bold text-sm">Inventário CSV</button>
+      </div>
+    </div>`;
+}
+async function exportarCSV(tipo){
+  let rows = [];
+  if (tipo === 'encomendas') {
+    const { data } = await sb.from('encomendas').select('*').eq('empresa_id',empresaId);
+    rows = [['numero','estado','metodo','total','data']];
+    (data||[]).forEach(e => rows.push([e.numero, e.estado, e.metodo_entrega, e.total, e.criado_em]));
+  } else if (tipo === 'financeiro') {
+    const { data } = await sb.from('movimentos').select('*').eq('empresa_id',empresaId);
+    rows = [['tipo','valor','descricao','data']];
+    (data||[]).forEach(m => rows.push([m.tipo, m.valor, m.descricao, m.data]));
+  } else {
+    const { data } = await sb.from('produtos').select('*').eq('empresa_id',empresaId);
+    rows = [['nome','categoria','preco','stock']];
+    (data||[]).forEach(p => rows.push([p.nome, p.categoria, p.preco, p.stock]));
+  }
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(';')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `rc_${tipo}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+}
+
+verificarSessao();
+
+/* ---------- Formações & Inscrições ---------- */
+let _formacoes = [];
+const ESTADOS_INSC = ['pendente','confirmada','cancelada'];
+async function renderFormacoesAdm(){
+  const [{ data: fs }, { data: is }] = await Promise.all([
+    sb.from('formacoes').select('*').order('nome'),
+    sb.from('inscricoes').select('*, formacoes(nome)').order('criado_em',{ascending:false}).limit(100)
+  ]);
+  _formacoes = fs || [];
+  const pend = (is||[]).filter(i => i.estado === 'pendente').length;
+  document.getElementById('main').innerHTML = `
+    <div class="flex justify-between items-center mb-4"><h1 class="text-2xl font-black text-roxo">📝 Formações & Inscrições</h1>
+      <button onclick="abrirFormacao()" class="bg-rosa text-white px-4 py-2 rounded-lg text-sm font-bold">+ Nova formação</button></div>
+    <h2 class="font-black text-roxo mb-2">Inscrições <span class="text-xs font-bold text-yellow-600">(${pend} pendentes)</span></h2>
+    <div class="space-y-2 mb-8">${(is||[]).length ? is.map(i => `
+      <div class="bg-white rounded-xl p-3 flex flex-wrap gap-2 justify-between items-center text-sm">
+        <div><div class="font-black text-roxo">${esc(i.nome)} <span class="font-normal text-[#6b6470]">· ${esc(i.formacoes?.nome)}</span></div>
+          <div class="text-xs text-[#6b6470]">${esc(i.telefone)} ${i.email ? '· ' + esc(i.email) : ''} · ${new Date(i.criado_em).toLocaleDateString('pt-AO')}${i.notas ? ' · ' + esc(i.notas) : ''}</div></div>
+        <div class="flex gap-2 items-center">
+          <a href="https://wa.me/${String(i.telefone).replace(/\D/g,'')}" target="_blank" rel="noopener" class="text-green-600 font-bold text-xs">💬 WhatsApp</a>
+          <select onchange="estadoInsc('${i.id}',this.value)" class="border-2 border-[#f0dfe6] rounded px-2 py-1 text-xs">
+            ${ESTADOS_INSC.map(e => `<option value="${e}" ${e === i.estado ? 'selected' : ''}>${e}</option>`).join('')}</select>
+        </div></div>`).join('') : '<p class="text-sm text-[#6b6470]">Sem inscrições ainda.</p>'}</div>
+    <h2 class="font-black text-roxo mb-2">Formações</h2>
+    <div class="grid md:grid-cols-2 gap-2">${_formacoes.map(f => `
+      <div class="bg-white rounded-xl p-3 text-sm flex justify-between items-center ${f.ativo ? '' : 'opacity-50'}">
+        <div><div class="font-black text-roxo">${esc(f.nome)}</div><div class="text-xs text-[#6b6470]">${f.com_material ? 'Com material' : 'Sem material'} · ${kz(f.preco)}${f.vagas ? ' · ' + f.vagas + ' vagas' : ''}${f.ativo ? '' : ' · oculta'}</div></div>
+        <button onclick="abrirFormacao('${f.id}')" class="text-rosa font-bold text-xs">Editar</button></div>`).join('')}</div>`;
+}
+async function estadoInsc(id, estado){ await sb.from('inscricoes').update({ estado }).eq('id', id); renderFormacoesAdm(); }
+function abrirFormacao(id){
+  const f = _formacoes.find(x => x.id === id) || { ativo: true, com_material: true };
+  const c = 'w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm';
+  abrirModal(`<h2 class="text-xl font-black text-roxo mb-3">${id ? 'Editar' : 'Nova'} formação</h2>
+    <form onsubmit="guardarFormacao(event,'${id || ''}')" class="space-y-2">
+      <input id="f-nome" placeholder="Nome *" required value="${esc(f.nome || '')}" class="${c}">
+      <textarea id="f-desc" rows="2" placeholder="Descrição" class="${c}">${esc(f.descricao || '')}</textarea>
+      <div class="grid grid-cols-3 gap-2">
+        <input id="f-preco" type="number" min="0" placeholder="Preço Kz" value="${f.preco ?? ''}" class="${c}">
+        <input id="f-vagas" type="number" min="1" placeholder="Vagas" value="${f.vagas ?? ''}" class="${c}">
+        <input id="f-data" type="date" value="${f.data_inicio || ''}" class="${c}">
+      </div>
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="f-mat" ${f.com_material ? 'checked' : ''}> Material incluído</label>
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="f-ativo" ${f.ativo ? 'checked' : ''}> Visível no site</label>
+      <div class="flex gap-2 pt-2"><button class="flex-1 bg-rosa text-white py-2 rounded-lg font-bold">Guardar</button>
+        <button type="button" onclick="fecharModal()" class="px-4 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">Cancelar</button></div>
+    </form>`);
+}
+async function guardarFormacao(e, id){
+  e.preventDefault();
+  const v = k => document.getElementById(k).value.trim();
+  const d = { nome: v('f-nome'), descricao: v('f-desc') || null, preco: Number(v('f-preco')) || 0, vagas: v('f-vagas') ? Number(v('f-vagas')) : null,
+    data_inicio: v('f-data') || null, com_material: document.getElementById('f-mat').checked, ativo: document.getElementById('f-ativo').checked };
+  const { error } = id ? await sb.from('formacoes').update(d).eq('id', id) : await sb.from('formacoes').insert(d);
+  if (error) { alert('Erro: ' + error.message); return; }
+  fecharModal(); renderFormacoesAdm();
+}
+</script>
+</body>
+</html>

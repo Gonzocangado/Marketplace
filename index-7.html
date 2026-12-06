@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="RC Confeitaria & Decorações — Confeitaria artesanal, catering, eventos e formação em Malanje.">
+<meta name="theme-color" content="#3d0e52">
+<meta property="og:title" content="RC Confeitaria & Decorações">
+<meta property="og:description" content="Confeitaria artesanal, catering e formação em Malanje.">
+<meta property="og:type" content="website">
+<title>RC Confeitaria & Decorações | Malanje</title>
+<link rel="manifest" href='data:application/manifest+json,{"name":"RC Confeitaria","short_name":"RC","start_url":"./","display":"standalone","background_color":"%233d0e52","theme_color":"%23e84b8a"}'>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{roxo:{DEFAULT:'#3d0e52',light:'#5c1a7a'},rosa:{DEFAULT:'#e84b8a',light:'#ff6fa5'}}}}}</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/auth.js"></script>
+<style>
+  body{font-family:'Segoe UI',Roboto,system-ui,sans-serif}
+  *:focus-visible{outline:2px solid #e84b8a;outline-offset:2px;border-radius:4px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .fade-in{animation:fadeIn .3s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body class="bg-[#fdf8fa] text-[#2a1533] min-h-screen flex flex-col">
+
+<a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:bg-roxo focus:text-white focus:px-4 focus:py-2 focus:rounded focus:z-50">Saltar para o conteúdo</a>
+
+<div id="aviso-banner" class="hidden bg-rosa text-white text-center py-3 px-4 text-sm font-semibold" role="alert">
+  <span id="aviso-texto"></span>
+</div>
+
+<header class="bg-white/95 backdrop-blur border-b border-[#f0dfe6] sticky top-0 z-40 shadow-sm">
+  <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+    <a href="#" onclick="navegar('home');return false" class="flex items-center gap-2" aria-label="Início">
+      <div class="w-10 h-10 rounded-full bg-gradient-to-br from-rosa to-rosa-light grid place-items-center text-white font-black text-sm" aria-hidden="true">RC</div>
+      <div>
+        <div class="font-black text-roxo text-sm">RC Confeitaria</div>
+        <div class="text-[10px] uppercase tracking-wider text-[#6b6470]">Confeitaria & Decorações</div>
+      </div>
+    </a>
+    <nav class="hidden md:flex gap-4 items-center text-sm font-semibold" aria-label="Navegação principal">
+      <a href="#" onclick="navegar('home');return false" class="text-[#6b6470] hover:text-roxo cursor-pointer nav-link" data-view="home">Início</a>
+      <a href="#" onclick="navegar('sobre');return false" class="text-[#6b6470] hover:text-roxo cursor-pointer nav-link" data-view="sobre">Sobre</a>
+      <a href="#" onclick="navegar('servicos');return false" class="text-[#6b6470] hover:text-roxo cursor-pointer nav-link" data-view="servicos">Serviços</a>
+      <a href="#" onclick="navegar('noticias');return false" class="text-[#6b6470] hover:text-roxo cursor-pointer nav-link" data-view="noticias">Notícias</a>
+      <a href="#" onclick="navegar('formacoes');return false" class="text-[#6b6470] hover:text-roxo cursor-pointer nav-link" data-view="formacoes">Formações</a>
+      <a href="#" onclick="navegar('faqs');return false" class="text-[#6b6470] hover:text-roxo cursor-pointer nav-link" data-view="faqs">FAQs</a>
+      <a href="#" onclick="navegar('contactos');return false" class="text-[#6b6470] hover:text-roxo cursor-pointer nav-link" data-view="contactos">Contactos</a>
+      <span class="auth-slot"></span>
+      <a href="/marketplace" class="bg-gradient-to-r from-roxo to-roxo-light text-white px-4 py-2 rounded-lg text-sm font-bold shadow-lg">🛍️ Marketplace</a>
+    </nav>
+    <button class="md:hidden text-roxo text-2xl" onclick="document.getElementById('menu-mobile').classList.toggle('hidden')" aria-label="Menu">☰</button>
+  </div>
+  <nav id="menu-mobile" class="hidden md:hidden bg-white border-t px-4 py-2 space-y-1" aria-label="Menu mobile">
+    <a href="#" onclick="navegar('home');return false" class="block py-2 text-sm font-semibold text-roxo">Início</a>
+    <a href="#" onclick="navegar('sobre');return false" class="block py-2 text-sm font-semibold text-roxo">Sobre</a>
+    <a href="#" onclick="navegar('servicos');return false" class="block py-2 text-sm font-semibold text-roxo">Serviços</a>
+    <a href="#" onclick="navegar('noticias');return false" class="block py-2 text-sm font-semibold text-roxo">Notícias</a>
+    <a href="#" onclick="navegar('formacoes');return false" class="block py-2 text-sm font-semibold text-roxo">Formações</a>
+    <a href="#" onclick="navegar('faqs');return false" class="block py-2 text-sm font-semibold text-roxo">FAQs</a>
+    <a href="#" onclick="navegar('contactos');return false" class="block py-2 text-sm font-semibold text-roxo">Contactos</a>
+    <div class="auth-slot py-2"></div>
+    <a href="/marketplace" class="block py-2 text-sm font-bold text-white bg-rosa rounded-lg text-center mt-2">🛍️ Marketplace</a>
+  </nav>
+</header>
+
+<main id="main" class="flex-1 max-w-6xl mx-auto w-full px-4 py-8" role="main"></main>
+
+<footer class="bg-gradient-to-br from-roxo to-roxo-light text-white mt-16">
+  <div class="max-w-6xl mx-auto px-4 py-10 grid md:grid-cols-4 gap-6">
+    <div>
+      <div class="w-11 h-11 rounded-full bg-gradient-to-br from-rosa to-rosa-light grid place-items-center font-black mb-3" aria-hidden="true">RC</div>
+      <h3 class="font-extrabold mb-2">RC Confeitaria</h3>
+      <p class="text-white/75 text-sm">Rosa Cunha - Comércio e Prestação de Serviços (SU), Lda.<br>NIF: 5000428493</p>
+      <p class="text-white/75 text-sm mt-2 italic">"Adoçar vidas é a nossa missão"</p>
+    </div>
+    <div>
+      <h4 class="font-extrabold mb-3">Navegar</h4>
+      <ul class="space-y-1 text-sm text-white/75">
+        <li><a href="#" onclick="navegar('home');return false" class="hover:text-white">Início</a></li>
+        <li><a href="#" onclick="navegar('sobre');return false" class="hover:text-white">Sobre</a></li>
+        <li><a href="#" onclick="navegar('servicos');return false" class="hover:text-white">Serviços</a></li>
+        <li><a href="#" onclick="navegar('noticias');return false" class="hover:text-white">Notícias</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 class="font-extrabold mb-3">Áreas</h4>
+      <ul class="space-y-1 text-sm text-white/75">
+        <li><a href="/marketplace" class="hover:text-white">Marketplace ↗</a></li>
+        <li><a href="/gestao" class="hover:text-white">Gestão (staff)</a></li>
+        <li><a href="#" onclick="navegar('faqs');return false" class="hover:text-white">FAQs</a></li>
+        <li><a href="#" onclick="navegar('contactos');return false" class="hover:text-white">Contactos</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 class="font-extrabold mb-3">Contactos</h4>
+      <ul class="space-y-1 text-sm text-white/75">
+        <li>📍 Malanje, Angola</li>
+        <li>📞 936 472 997</li>
+        <li>📞 927 649 467</li>
+        <li>✉️ rosacunha438@gmail.com</li>
+      </ul>
+    </div>
+  </div>
+  <div class="border-t border-white/15 py-4 text-center text-xs text-white/60">
+    <p>© 2026 RC Confeitaria & Decorações. Todos os direitos reservados.</p>
+    <p class="mt-1"><a href="#" onclick="navegar('privacidade');return false" class="underline hover:text-white">Política de Privacidade</a></p>
+  </div>
+</footer>
+
+<div id="modal-notif" class="hidden fixed inset-0 bg-black/70 z-[100] items-center justify-center p-4" role="dialog" aria-modal="true" onclick="if(event.target===this) fecharModal()">
+  <div class="bg-white rounded-2xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl relative">
+    <button onclick="fecharModal()" class="absolute top-3 right-5 text-2xl text-[#6b6470] hover:text-roxo" aria-label="Fechar">✕</button>
+    <h2 class="text-2xl font-black text-roxo mb-2">✅ Mensagem registada!</h2>
+    <p class="text-sm text-[#6b6470] mb-4">Para garantir que recebemos o seu contacto, envie por um destes canais:</p>
+    <div id="modal-botoes" class="space-y-3"></div>
+    <div class="bg-[#fdf5f9] rounded-xl p-3 text-xs text-[#6b6470] text-center mt-4">💡 WhatsApp é o canal mais rápido.</div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   CONFIGURAÇÃO SUPABASE
+   ============================================================ */
+const SUPABASE_URL = 'https://yuwswseroiebnbdlixyr.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_vTAP5nnD4qHLbdlz-tUE4w_iAVenwyG';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const CONFIG = {
+  ADMIN_EMAILS: ['rosacunha438@gmail.com', 'ffflavio5@gmail.com'],
+  ADMIN_WHATSAPP: ['244936472997', '244927649467'],
+  ADMIN_SMS: ['+244936472997', '+244927649467']
+};
+
+let secao = 'home';
+let cacheNoticias = [];
+let cacheFaqs = [];
+let cacheFormacoes = [];
+
+function esc(s){const d=document.createElement('div');d.textContent=String(s??'');return d.innerHTML;}
+function fmtData(iso){return new Date(iso).toLocaleDateString('pt-AO',{day:'2-digit',month:'long',year:'numeric'});}
+
+function navegar(view){
+  secao = view;
+  document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('text-roxo', a.dataset.view === view));
+  document.getElementById('menu-mobile').classList.add('hidden');
+  render();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function render(){
+  const main = document.getElementById('main');
+  const views = {
+    home: renderHome, sobre: renderSobre, servicos: renderServicos,
+    noticias: renderNoticias, formacoes: renderFormacoes, faqs: renderFaqs,
+    contactos: renderContactos, privacidade: renderPrivacidade
+  };
+  main.innerHTML = `<div class="fade-in">${views[secao] ? views[secao]() : views.home()}</div>`;
+}
+
+function renderHome(){
+  return `
+    <section class="relative overflow-hidden rounded-3xl p-10 md:p-16 text-center text-white shadow-2xl bg-gradient-to-br from-roxo via-roxo-light to-rosa mb-10">
+      <span class="inline-block bg-white/15 border border-white/25 px-4 py-1.5 rounded-full text-xs font-semibold mb-5">✦ Malanje, Angola · Desde 2019</span>
+      <h1 class="text-4xl md:text-6xl font-black mb-3">Doce Encanto</h1>
+      <p class="text-xl italic mb-2 opacity-95">"Adoçar vidas é a nossa missão"</p>
+      <p class="text-sm opacity-80 mb-8">Confeitaria artesanal, catering, eventos e formação profissional</p>
+      <div class="flex gap-3 justify-center flex-wrap">
+        <a href="/marketplace" class="bg-white text-roxo px-7 py-3 rounded-xl font-extrabold shadow-xl">🛍️ Ver Loja</a>
+        <button onclick="navegar('contactos')" class="bg-white/15 border border-white/40 text-white px-7 py-3 rounded-xl font-bold">📩 Falar Connosco</button>
+      </div>
+    </section>
+    <div class="grid md:grid-cols-3 gap-5 mb-10">
+      <button onclick="navegar('servicos')" class="bg-white border border-[#f0dfe6] rounded-2xl p-8 text-center hover:shadow-xl transition">
+        <div class="w-16 h-16 rounded-full bg-gradient-to-br from-[#ffe4ee] to-[#ffd0e0] grid place-items-center mx-auto mb-4 text-3xl">🎂</div>
+        <h2 class="font-extrabold text-roxo mb-2">Particulares & Festas</h2>
+        <p class="text-sm text-[#6b6470]">Bolos, kits e encomendas personalizadas.</p>
+      </button>
+      <button onclick="navegar('servicos')" class="bg-white border border-[#f0dfe6] rounded-2xl p-8 text-center hover:shadow-xl transition">
+        <div class="w-16 h-16 rounded-full bg-gradient-to-br from-[#ffe4ee] to-[#ffd0e0] grid place-items-center mx-auto mb-4 text-3xl">🏢</div>
+        <h2 class="font-extrabold text-roxo mb-2">Empresas</h2>
+        <p class="text-sm text-[#6b6470]">Cantinas, packs e catering corporativo.</p>
+      </button>
+      <button onclick="navegar('formacoes')" class="bg-white border border-[#f0dfe6] rounded-2xl p-8 text-center hover:shadow-xl transition">
+        <div class="w-16 h-16 rounded-full bg-gradient-to-br from-[#ffe4ee] to-[#ffd0e0] grid place-items-center mx-auto mb-4 text-3xl">🎓</div>
+        <h2 class="font-extrabold text-roxo mb-2">Formações</h2>
+        <p class="text-sm text-[#6b6470]">Culinária, decoração, makeup.</p>
+      </button>
+    </div>
+    ${cacheNoticias.length ? `
+    <div>
+      <div class="flex justify-between items-end mb-4">
+        <h2 class="text-2xl font-black text-roxo">Últimas Notícias</h2>
+        <button onclick="navegar('noticias')" class="text-rosa font-bold text-sm hover:underline">Ver todas →</button>
+      </div>
+      <div class="grid md:grid-cols-2 gap-4">
+        ${cacheNoticias.slice(0,2).map(n => `
+          <article class="bg-white rounded-2xl p-5 border border-[#f0dfe6]">
+            <div class="text-xs text-rosa font-bold mb-1">${fmtData(n.data_publicacao)}</div>
+            <h3 class="font-extrabold text-roxo mb-2">${esc(n.titulo)}</h3>
+            <p class="text-sm text-[#6b6470]">${esc(n.conteudo).substring(0,180)}...</p>
+          </article>`).join('')}
+      </div>
+    </div>` : ''}
+  `;
+}
+
+function renderSobre(){
+  return `
+    <h1 class="text-3xl font-black text-roxo mb-6">Sobre a RC Confeitaria</h1>
+    <div class="grid md:grid-cols-2 gap-5">
+      <div class="bg-gradient-to-br from-[#fff5fa] to-[#f9f0e8] rounded-2xl p-6 border-l-4 border-rosa">
+        <h2 class="font-black text-roxo mb-3">A Empresa</h2>
+        <p class="text-sm text-[#6b6470] leading-relaxed mb-2">A <strong>RC — Comércio e Prestação de Serviços (SU), Lda.</strong> é uma empresa sediada em Malanje com atuação em confeitaria, decoração, catering, formação profissional e eventos.</p>
+        <p class="text-sm text-[#6b6470] leading-relaxed">Sob a marca <strong>Doce Encanto</strong>, produzimos artesanalmente com qualidade e higiene.</p>
+      </div>
+      <div class="bg-white rounded-2xl p-6 border border-[#f0dfe6]">
+        <h2 class="font-black text-roxo mb-3">Identificação</h2>
+        <ul class="space-y-2 text-sm text-[#6b6470]">
+          <li><strong class="text-roxo">NIF:</strong> 5000428493</li>
+          <li><strong class="text-roxo">Sede:</strong> Rua Comandante Dangereux, s/nº, Malanje</li>
+          <li><strong class="text-roxo">Gerente:</strong> Rosa da Encarnação S. da Cunha da Cruz</li>
+          <li><strong class="text-roxo">Contactos:</strong> 936 472 997 / 927 649 467</li>
+        </ul>
+      </div>
+      <div class="bg-white rounded-2xl p-6 border border-[#f0dfe6]">
+        <h2 class="font-black text-roxo mb-3">🎯 Missão</h2>
+        <p class="text-sm text-[#6b6470]">Produzir com qualidade, higiene e sabor, promovendo formação e capacitando a comunidade local.</p>
+      </div>
+      <div class="bg-white rounded-2xl p-6 border border-[#f0dfe6]">
+        <h2 class="font-black text-roxo mb-3">🌟 Valores</h2>
+        <p class="text-sm text-[#6b6470]">Integridade · Honestidade · Transparência · Responsabilidade · Qualidade · Higiene · Respeito · Compromisso · Melhoria contínua.</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderServicos(){
+  return `
+    <h1 class="text-3xl font-black text-roxo mb-6">Serviços</h1>
+    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+      ${[
+        ['🧁','Pastelaria & Confeitaria','Bolos, doces, salgados, pães e sobremesas artesanais.'],
+        ['🍽️','Catering & Eventos','Casamentos, batizados, aniversários, corporativos.'],
+        ['🎓','Formação Profissional','Cursos em culinária, decoração, makeup e gestão.'],
+        ['🚚','Happy Meals & Entregas','Pacotes alimentares, lanches escolares, Pack Cinema.'],
+        ['🍱','Cantinas Corporativas','Refeições para instituições e empresas.'],
+        ['🎨','Decoração de Espaços','Ornamentação de eventos sociais e corporativos.']
+      ].map(([ic, t, d]) => `
+        <div class="bg-white rounded-2xl p-6 border border-[#f0dfe6]">
+          <div class="text-4xl mb-3">${ic}</div>
+          <h3 class="font-extrabold text-roxo mb-2">${t}</h3>
+          <p class="text-sm text-[#6b6470]">${d}</p>
+        </div>`).join('')}
+    </div>
+  `;
+}
+
+function renderNoticias(){
+  return `
+    <h1 class="text-3xl font-black text-roxo mb-6">Notícias</h1>
+    <div class="grid md:grid-cols-2 gap-4">
+      ${cacheNoticias.length ? cacheNoticias.map(n => `
+        <article class="bg-white rounded-2xl p-5 border border-[#f0dfe6]">
+          <div class="text-xs text-rosa font-bold mb-1">${fmtData(n.data_publicacao)}</div>
+          <h3 class="font-extrabold text-roxo mb-2">${esc(n.titulo)}</h3>
+          <p class="text-sm text-[#6b6470] whitespace-pre-line">${esc(n.conteudo)}</p>
+        </article>`).join('') : '<p class="text-center text-[#6b6470] py-8 col-span-2">Sem notícias publicadas.</p>'}
+    </div>
+  `;
+}
+
+function renderFormacoes(){
+  const grupo = (mat, tit) => {
+    const l = cacheFormacoes.filter(f => !!f.com_material === mat);
+    if (!l.length) return '';
+    return `<h2 class="text-lg font-black text-roxo mb-3">${tit}</h2>
+      <div class="grid sm:grid-cols-2 gap-3 mb-6">${l.map(f => `
+        <article class="bg-white rounded-2xl p-5 border border-[#f0dfe6] flex flex-col">
+          <h3 class="font-extrabold text-roxo">${esc(f.nome)}</h3>
+          ${f.descricao ? `<p class="text-sm text-[#6b6470] mt-1">${esc(f.descricao)}</p>` : ''}
+          <div class="text-xs text-[#6b6470] mt-2 space-x-3">
+            ${f.data_inicio ? `<span>📅 Início: ${fmtData(f.data_inicio)}</span>` : ''}
+            ${f.vagas ? `<span>👥 ${f.vagas} vagas</span>` : ''}
+          </div>
+          <div class="flex justify-between items-center mt-4 pt-3 border-t border-[#f0dfe6]">
+            <span class="text-rosa font-black">${f.preco ? new Intl.NumberFormat('pt-AO').format(f.preco) + ' Kz' : 'Sob consulta'}</span>
+            <button onclick="inscrever('${f.id}')" class="bg-gradient-to-r from-rosa to-rosa-light text-white px-4 py-2 rounded-lg font-bold text-sm">Inscrever-me</button>
+          </div>
+        </article>`).join('')}</div>`;
+  };
+  return `
+    <h1 class="text-3xl font-black text-roxo mb-2">Formações Profissionais</h1>
+    <p class="text-sm text-[#6b6470] mb-6">Projeto "Formar para Dignificar" — Governo Provincial de Malanje. Escolha o curso e inscreva-se em poucos segundos.</p>
+    ${cacheFormacoes.length ? grupo(true, '📚 Com Material Incluído') + grupo(false, '📚 Sem Material')
+      : `<div class="bg-white rounded-2xl p-6 border border-[#f0dfe6] text-center"><p class="text-sm text-[#6b6470] mb-3">As formações estão a ser atualizadas.</p><button onclick="navegar('contactos')" class="bg-rosa text-white px-5 py-2 rounded-lg font-bold text-sm">📞 Falar connosco</button></div>`}
+  `;
+}
+
+function inscrever(id){
+  const f = cacheFormacoes.find(x => x.id === id); if (!f) return;
+  const p = (window.Auth && Auth.perfil) || {}, u = (window.Auth && Auth.user) || {};
+  document.getElementById('modal-insc')?.remove();
+  const d = document.createElement('div');
+  d.id = 'modal-insc'; d.className = 'fixed inset-0 bg-black/70 z-[100] flex items-center justify-center p-4';
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  const c = 'w-full px-3 py-2.5 border-2 border-[#f0dfe6] rounded-lg text-sm';
+  d.innerHTML = `<div class="bg-white rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto relative" role="dialog" aria-modal="true">
+    <button onclick="document.getElementById('modal-insc').remove()" class="absolute top-3 right-5 text-2xl text-[#6b6470]" aria-label="Fechar">✕</button>
+    <h2 class="text-xl font-black text-roxo mb-1">Inscrição</h2>
+    <p class="text-sm text-[#6b6470] mb-4">${esc(f.nome)} · ${f.com_material ? 'com material' : 'sem material'}${f.preco ? ' · ' + new Intl.NumberFormat('pt-AO').format(f.preco) + ' Kz' : ''}</p>
+    <form onsubmit="enviarInscricao(event,'${f.id}')" class="space-y-2">
+      <input id="i-nome" placeholder="Nome completo *" required value="${esc(p.nome || '')}" class="${c}">
+      <input id="i-tel" type="tel" placeholder="Telefone / WhatsApp *" required value="${esc(p.telefone || '')}" class="${c}">
+      <input id="i-email" type="email" placeholder="E-mail" value="${esc(u.email || '')}" class="${c}">
+      <textarea id="i-notas" rows="2" placeholder="Observações (opcional)" class="${c}"></textarea>
+      <button id="i-btn" class="w-full bg-gradient-to-r from-rosa to-rosa-light text-white py-3 rounded-xl font-bold">Confirmar inscrição</button>
+      <div id="i-msg" class="hidden text-sm text-center"></div>
+    </form></div>`;
+  document.body.appendChild(d);
+}
+
+async function enviarInscricao(e, fid){
+  e.preventDefault();
+  const f = cacheFormacoes.find(x => x.id === fid), btn = document.getElementById('i-btn'), msg = document.getElementById('i-msg');
+  const v = id => document.getElementById(id).value.trim();
+  btn.disabled = true; btn.textContent = 'A enviar...';
+  const reg = { formacao_id: fid, nome: v('i-nome'), telefone: v('i-tel'), email: v('i-email') || null, notas: v('i-notas') || null, user_id: (window.Auth && Auth.user?.id) || null };
+  const { error } = await sb.from('inscricoes').insert(reg);
+  if (error) {
+    btn.disabled = false; btn.textContent = 'Confirmar inscrição';
+    msg.textContent = '❌ ' + (error.message.includes('vagas') ? 'Esta formação já não tem vagas.' : 'Não foi possível inscrever. Tente novamente ou fale connosco.');
+    msg.className = 'text-sm text-center text-red-600'; return;
+  }
+  const txt = encodeURIComponent(`Olá! Acabei de me inscrever em "${f.nome}" (${f.com_material ? 'com' : 'sem'} material). Nome: ${reg.nome}. Tel: ${reg.telefone}.`);
+  document.querySelector('#modal-insc form').innerHTML = `
+    <div class="text-center py-4"><div class="text-4xl mb-2">✅</div>
+      <h3 class="font-black text-roxo mb-1">Inscrição registada!</h3>
+      <p class="text-sm text-[#6b6470] mb-4">Entraremos em contacto para confirmar. Para acelerar, avise-nos por WhatsApp:</p>
+      <a href="https://wa.me/${CONFIG.ADMIN_WHATSAPP[0]}?text=${txt}" target="_blank" rel="noopener" class="inline-block bg-green-600 text-white px-6 py-3 rounded-xl font-bold">💬 Enviar por WhatsApp</a></div>`;
+}
+
+function renderFaqs(){
+  return `
+    <h1 class="text-3xl font-black text-roxo mb-6">Perguntas Frequentes</h1>
+    <div class="space-y-2">
+      ${cacheFaqs.length ? cacheFaqs.map((f,i) => `
+        <details class="bg-white rounded-xl border border-[#f0dfe6]" ${i===0?'open':''}>
+          <summary class="p-4 font-bold text-roxo flex justify-between cursor-pointer">${esc(f.pergunta)}<span class="text-rosa">+</span></summary>
+          <div class="px-4 pb-4 text-sm text-[#6b6470] border-t border-dashed border-[#f0dfe6] pt-2">${esc(f.resposta)}</div>
+        </details>`).join('') : '<p class="text-center text-[#6b6470] py-8">Sem FAQs publicadas.</p>'}
+    </div>
+  `;
+}
+
+function renderContactos(){
+  return `
+    <h1 class="text-3xl font-black text-roxo mb-6">Contactos</h1>
+    <div class="grid md:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl p-5 border border-[#f0dfe6]">
+        <h2 class="font-black text-roxo mb-3">📍 Informações</h2>
+        <ul class="space-y-2 text-sm text-[#6b6470]">
+          <li><strong>Morada:</strong> Rua Comandante Dangereux, s/nº, Bairro Azul, Malanje</li>
+          <li><strong>Telefone 1:</strong> <a href="tel:+244936472997" class="text-rosa font-bold">936 472 997</a></li>
+          <li><strong>Telefone 2:</strong> <a href="tel:+244927649467" class="text-rosa font-bold">927 649 467</a></li>
+          <li><strong>Email 1:</strong> <a href="mailto:rosacunha438@gmail.com" class="text-rosa font-bold break-all">rosacunha438@gmail.com</a></li>
+          <li><strong>Email 2:</strong> <a href="mailto:ffflavio5@gmail.com" class="text-rosa font-bold break-all">ffflavio5@gmail.com</a></li>
+        </ul>
+      </div>
+      <div class="bg-white rounded-2xl p-5 border border-[#f0dfe6]">
+        <h2 class="font-black text-roxo mb-3">✉️ Envie mensagem</h2>
+        <form id="form-contacto" onsubmit="enviarContacto(event)" class="space-y-3">
+          <div><label for="ct-nome" class="block text-xs font-bold text-[#6b6470] mb-1">Nome completo *</label>
+            <input type="text" id="ct-nome" required maxlength="100" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm"></div>
+          <div><label for="ct-contacto" class="block text-xs font-bold text-[#6b6470] mb-1">Email ou telefone *</label>
+            <input type="text" id="ct-contacto" required maxlength="100" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm"></div>
+          <div><label for="ct-assunto" class="block text-xs font-bold text-[#6b6470] mb-1">Assunto *</label>
+            <select id="ct-assunto" required class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm">
+              <option value="">Selecione...</option>
+              <option>Encomenda</option><option>Proposta Corporativa</option>
+              <option>Inscrição em Formação</option><option>Parceria</option><option>Outro</option>
+            </select></div>
+          <div><label for="ct-mensagem" class="block text-xs font-bold text-[#6b6470] mb-1">Mensagem *</label>
+            <textarea id="ct-mensagem" required rows="4" maxlength="1000" class="w-full px-3 py-2 border-2 border-[#f0dfe6] rounded-lg text-sm"></textarea></div>
+          <div><label class="flex items-start gap-2 text-xs text-[#6b6470]">
+            <input type="checkbox" id="ct-consentimento" required class="mt-0.5">
+            <span>Autorizo o tratamento dos meus dados para responder ao contacto, nos termos da <a href="#" onclick="navegar('privacidade');return false" class="text-rosa underline">Política de Privacidade</a>.</span>
+          </label></div>
+          <button type="submit" id="btn-enviar" class="w-full bg-gradient-to-r from-rosa to-rosa-light text-white py-3 rounded-xl font-bold shadow-lg">📤 Enviar Mensagem</button>
+        </form>
+      </div>
+    </div>
+  `;
+}
+
+function renderPrivacidade(){
+  return `
+    <h1 class="text-3xl font-black text-roxo mb-6">Política de Privacidade</h1>
+    <div class="bg-white rounded-2xl p-6 border border-[#f0dfe6] text-sm text-[#6b6470] leading-relaxed space-y-3">
+      <p><strong>Última atualização:</strong> ${new Date().toLocaleDateString('pt-AO')}</p>
+      <p>A <strong>RC — Comércio e Prestação de Serviços (SU), Lda.</strong>, NIF 5000428493, com sede em Malanje, Rua Comandante Dangereux, s/nº, respeita a sua privacidade e cumpre a Lei n.º 22/11, de 17 de Junho (Lei da Proteção de Dados Pessoais).</p>
+      <p><strong>Dados que recolhemos:</strong> nome, email, telefone, morada (quando aplicável), histórico de encomendas.</p>
+      <p><strong>Finalidade:</strong> processar encomendas, responder a contactos, enviar informações sobre promoções e formações (apenas com o seu consentimento).</p>
+      <p><strong>Conservação:</strong> os dados são conservados enquanto existir relação comercial ou obrigação legal aplicável.</p>
+      <p><strong>Partilha:</strong> não partilhamos os seus dados com terceiros, exceto quando exigido por lei ou para processar encomendas (transportadora).</p>
+      <p><strong>Direitos:</strong> pode aceder, retificar, apagar, limitar ou opor-se ao tratamento dos seus dados, contactando-nos através de <a href="mailto:rosacunha438@gmail.com" class="text-rosa">rosacunha438@gmail.com</a>.</p>
+      <p><strong>Cookies:</strong> usamos armazenamento local do navegador apenas para funcionalidades essenciais (carrinho, sessão). Não usamos cookies de rastreio.</p>
+      <p><strong>Segurança:</strong> os dados são armazenados em servidores seguros (Supabase) com encriptação em trânsito (HTTPS) e políticas de acesso rigorosas.</p>
+    </div>
+  `;
+}
+
+async function enviarContacto(e){
+  e.preventDefault();
+  const nome = document.getElementById('ct-nome').value.trim().slice(0,100);
+  const contacto = document.getElementById('ct-contacto').value.trim().slice(0,100);
+  const assunto = document.getElementById('ct-assunto').value;
+  const mensagem = document.getElementById('ct-mensagem').value.trim().slice(0,1000);
+  const consent = document.getElementById('ct-consentimento').checked;
+
+  if (!nome || !contacto || !assunto || mensagem.length < 5) return alert('Preencha todos os campos.');
+  if (!consent) return alert('Deve aceitar a Política de Privacidade.');
+
+  const btn = document.getElementById('btn-enviar');
+  btn.disabled = true; btn.textContent = '⏳ A enviar...';
+
+  try {
+    const { error } = await sb.from('contactos').insert({ nome, contacto, assunto, mensagem });
+    if (error) throw error;
+    mostrarModalNotificacao(nome, contacto, assunto, mensagem);
+    e.target.reset();
+  } catch (err) {
+    alert('Erro: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '📤 Enviar Mensagem';
+  }
+}
+
+function mostrarModalNotificacao(nome, contacto, assunto, mensagem){
+  const texto = `📩 *NOVA MENSAGEM — RC CONFEITARIA*\n\n*Nome:* ${nome}\n*Contacto:* ${contacto}\n*Assunto:* ${assunto}\n\n*Mensagem:*\n${mensagem}\n\n*Data:* ${new Date().toLocaleString('pt-AO')}`;
+  const modal = document.getElementById('modal-notif');
+  const botoes = document.getElementById('modal-botoes');
+  botoes.innerHTML = `
+    <div><h4 class="font-bold text-roxo text-sm mb-1">💬 WhatsApp</h4>
+      ${CONFIG.ADMIN_WHATSAPP.map(n => `<a href="https://wa.me/${n}?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener noreferrer" class="block bg-[#25d366] text-white p-2.5 rounded-lg font-bold text-xs mb-1 text-center">Enviar para +${n}</a>`).join('')}
+    </div>
+    <div><h4 class="font-bold text-roxo text-sm mb-1">📧 Email</h4>
+      <a href="mailto:${CONFIG.ADMIN_EMAILS.join(',')}?subject=${encodeURIComponent('Nova Mensagem: '+assunto)}&body=${encodeURIComponent(texto)}" class="block bg-roxo text-white p-2.5 rounded-lg font-bold text-xs text-center">Enviar para 2 emails</a>
+    </div>
+    <div><h4 class="font-bold text-roxo text-sm mb-1">📱 SMS</h4>
+      ${CONFIG.ADMIN_SMS.map(n => `<a href="sms:${n}?body=${encodeURIComponent(texto)}" class="block bg-blue-600 text-white p-2.5 rounded-lg font-bold text-xs mb-1 text-center">SMS para ${n}</a>`).join('')}
+    </div>
+  `;
+  modal.classList.remove('hidden'); modal.classList.add('flex');
+}
+
+function fecharModal(){
+  const m = document.getElementById('modal-notif');
+  m.classList.add('hidden'); m.classList.remove('flex');
+}
+
+async function carregarAviso(){
+  try {
+    const { data } = await sb.from('configuracoes').select('*').eq('id',1).single();
+    if (data?.aviso_ativo && data.aviso_urgente) {
+      document.getElementById('aviso-texto').textContent = '⚠️ ' + data.aviso_urgente;
+      document.getElementById('aviso-banner').classList.remove('hidden');
+    }
+  } catch(e){}
+}
+
+async function carregarDados(){
+  try {
+    const { data: n } = await sb.from('noticias').select('*').eq('ativo', true).order('data_publicacao',{ascending:false});
+    cacheNoticias = n || [];
+  } catch(e){}
+  try {
+    const { data: f } = await sb.from('faqs').select('*').order('ordem');
+    cacheFaqs = f || [];
+  } catch(e){}
+  try {
+    const { data: fm } = await sb.from('formacoes').select('*').eq('ativo', true).order('com_material',{ascending:false}).order('nome');
+    cacheFormacoes = fm || [];
+  } catch(e){}
+  render();
+}
+
+carregarAviso();
+carregarDados();
+</script>
+</body>
+</html>
